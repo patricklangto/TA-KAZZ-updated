@@ -1,28 +1,52 @@
 // screens/HomeScreen.js
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
-import AppMap from '../components/AppMap'; // adjust path if needed
-import { COLORS } from '../constants/theme';
+import AppMap from '../components/AppMap';
+import TopHeader from '../components/TopHeader';
+import BottomTabBar from '../components/Bottomtabbar';
 
-export default function HomeScreen() {
-  const { handleSignOut, userProfile } = useAuth();
+export default function HomeScreen({ navigation }) {
+  const { userProfile } = useAuth();
+  const [activeTab, setActiveTab] = useState('Map');
+
+// ensure that Map tab is highlighted everytime going back to Home
+    useFocusEffect(
+    useCallback(() => {
+      setActiveTab('Map');
+    }, [])
+  );
+  const handleProfilePress = () => {
+    navigation.navigate('Profile');
+  };
+
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    if (tab !== 'Map') {
+      navigation.navigate(tab); // 'Plan' or 'Save'
+    }
+  };
 
   return (
     <View style={styles.container}>
-      
-      {/* Map takes up most of the screen */}
-      <AppMap />
 
-      {/* Overlay UI on top of the map */}
-      <View style={styles.overlay}>
-        <Text style={styles.greeting}>
-          Hello, {userProfile?.displayName || 'Hiker'} 👋
-        </Text>
-        <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
-          <Text style={styles.signOutText}>Sign Out</Text>
-        </TouchableOpacity>
+      {/* Fixed header at top — respects safe area internally */}
+      <TopHeader
+        userProfile={userProfile}
+        onProfilePress={handleProfilePress}
+      />
+
+      {/* Map fills all remaining space between header and tab bar */}
+      <View style={styles.mapContainer}>
+        <AppMap />
       </View>
+
+      {/* Fixed tab bar at bottom — respects safe area internally */}
+      <BottomTabBar
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+      />
 
     </View>
   );
@@ -31,34 +55,10 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    flexDirection: 'column',
+    backgroundColor: '#0A2416',
   },
-  overlay: {
-    position: 'absolute',
-    top: 50,
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: 'rgba(13, 43, 30, 0.85)', // semi-transparent dark green
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-  },
-  greeting: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  signOutButton: {
-    backgroundColor: COLORS.accent,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-  },
-  signOutText: {
-    color: COLORS.black,
-    fontWeight: '700',
-    fontSize: 13,
+  mapContainer: {
+    flex: 1, // takes all space between header and tab bar
   },
 });
