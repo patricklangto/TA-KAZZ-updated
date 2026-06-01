@@ -8,6 +8,10 @@ import LoginScreen from '../screens/LoginScreen';
 import LandingScreen from '../screens/LandingScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 
+
+import Profile from '../components/Profile';
+import Planner from '../components/Tabbar/Planner';
+import Save from '../components/Tabbar/Save';
 const Stack = createStackNavigator();
 
 // ── Unauthenticated screens (Landing → Login → SignUp) ──
@@ -26,6 +30,9 @@ function AppStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Home" component={HomeScreen} />
+      <Stack.Screen name="Profile" component={Profile}/>
+      <Stack.Screen name='Plan' component={Planner}/>
+      <Stack.Screen name='Save' component={Save}/>
     </Stack.Navigator>
   );
 }

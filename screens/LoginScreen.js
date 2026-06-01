@@ -172,4 +172,7 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
     fontWeight: '600',
   },
+  switchbtn:{
+    
+  }
 });
