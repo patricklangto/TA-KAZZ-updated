@@ -31,7 +31,8 @@
         {
           "locationWhenInUsePermission": "Allow the app to access your location."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ]
   }
 }

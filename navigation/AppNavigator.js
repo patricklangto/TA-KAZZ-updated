@@ -11,8 +11,8 @@ import SignUpScreen from '../screens/SignUpScreen';
 
 import Profile from '../screens/Profile';
 import Edit from '../screens/EditProfileScreen';
-import Planner from '../components/Tabbar/Planner';
-import Save from '../components/Tabbar/Save';
+import Planner from '../screens/Tabbar/Planner';
+import Save from '../screens/Tabbar/Save';
 const Stack = createStackNavigator();
 
 // ── Unauthenticated screens (Landing → Login → SignUp) ──

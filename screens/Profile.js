@@ -5,6 +5,9 @@ import {
   SafeAreaView, ScrollView, StatusBar, Alert,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import { useSave } from '../context/SaveContext';
+import { usePlanner } from '../context/PlannerContext';
+import { useVisited } from '../context/VisitedContext';
 
 // ── Colour tokens ─────────────────────────────────────────────────────────────
 const DARK    = '#0a1f14';
@@ -28,6 +31,15 @@ function formatJoined(timestamp) {
   return 'Member since ' + date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 }
 
+// ── Type emoji map ────────────────────────────────────────────────────────────
+const TYPE_EMOJI = {
+  mountain: '🏔️',
+  falls:    '💧',
+  campsite: '⛺',
+  farm:     '🌾',
+  default:  '📍',
+};
+
 // ── Empty-state ───────────────────────────────────────────────────────────────
 function EmptySection({ label }) {
   const ICONS = { visited: '🗺️', saved: '🔖', planned: '📋' };
@@ -37,7 +49,7 @@ function EmptySection({ label }) {
       <Text style={styles.emptyTitle}>No {label} destinations yet</Text>
       <Text style={styles.emptySubtitle}>
         {label === 'visited'
-          ? 'Mark destinations as visited from the map.'
+          ? 'Complete a planned trip to see it here.'
           : label === 'saved'
           ? 'Bookmark destinations to find them here.'
           : 'Add destinations to your trip planner.'}
@@ -46,9 +58,46 @@ function EmptySection({ label }) {
   );
 }
 
+// ── Destination card ──────────────────────────────────────────────────────────
+function DestinationCard({ item, badge }) {
+  const typeKey = item.type?.toLowerCase();
+  const emoji   = TYPE_EMOJI[typeKey] || TYPE_EMOJI.default;
+
+  return (
+    <View style={styles.destCard}>
+      <View style={styles.destCardHeader}>
+        <Text style={styles.destCardEmoji}>{emoji}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.destCardName}>{item.name || item.destination}</Text>
+          {(item.locationLabel || item.location) ? (
+            <Text style={styles.destCardLocation}>
+              📍 {item.locationLabel || item.location}
+            </Text>
+          ) : null}
+        </View>
+        {badge ? (
+          <View style={[styles.destBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
+            <Text style={[styles.destBadgeText, { color: badge.color }]}>{badge.label}</Text>
+          </View>
+        ) : null}
+      </View>
+      {(item.difficulty || item.elevation) ? (
+        <Text style={styles.destCardMeta}>
+          {item.elevation  ? `🏔️ ${item.elevation}`   : ''}
+          {item.elevation && item.difficulty ? '  ·  ' : ''}
+          {item.difficulty ? `🎯 ${item.difficulty}` : ''}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export default function Profile({ navigation }) {
   const { user, userProfile, handleSignOut } = useAuth();
+  const { savedDestinations }    = useSave();
+  const { trips }                = usePlanner();
+  const { visitedDestinations }  = useVisited();
   const [activeSection, setActiveSection] = useState('visited');
 
   const displayName = userProfile?.displayName || user?.email?.split('@')[0] || 'Explorer';
@@ -122,9 +171,9 @@ export default function Profile({ navigation }) {
         {/* ── STATS ROW ── */}
         <View style={styles.statsRow}>
           {[
-            { value: 0, label: 'Visited'  },
-            { value: 0, label: 'Saved'    },
-            { value: 0, label: 'Planned'  },
+            { value: visitedDestinations.length, label: 'Visited' },
+            { value: savedDestinations.length,   label: 'Saved'   },
+            { value: trips.length,               label: 'Planned' },
           ].map((s, i, arr) => (
             <View key={s.label} style={[styles.statBlock, i < arr.length - 1 && styles.statBlockBorder]}>
               <Text style={styles.statValue}>{s.value}</Text>
@@ -151,7 +200,43 @@ export default function Profile({ navigation }) {
 
         {/* ── SECTION CONTENT ── */}
         <View style={styles.sectionContent}>
-          <EmptySection label={activeSection} />
+          {activeSection === 'visited' && (
+            visitedDestinations.length > 0
+              ? visitedDestinations.map((item) => (
+                  <DestinationCard
+                    key={item.id}
+                    item={item}
+                    badge={{ label: '✓ Visited', color: '#4CAF82', bg: 'rgba(76,175,130,0.12)', border: 'rgba(76,175,130,0.3)' }}
+                  />
+                ))
+              : <EmptySection label="visited" />
+          )}
+          {activeSection === 'saved' && (
+            savedDestinations.length > 0
+              ? savedDestinations.map((item) => (
+                  <DestinationCard
+                    key={item.id}
+                    item={item}
+                    badge={{ label: '🔖 Saved', color: '#f0a500', bg: 'rgba(240,165,0,0.10)', border: 'rgba(240,165,0,0.3)' }}
+                  />
+                ))
+              : <EmptySection label="saved" />
+          )}
+          {activeSection === 'planned' && (
+            trips.length > 0
+              ? trips.map((item) => (
+                  <DestinationCard
+                    key={item.id}
+                    item={{ ...item, name: item.destination }}
+                    badge={
+                      item.status === 'completed'
+                        ? { label: '✓ Done',     color: '#4CAF82', bg: 'rgba(76,175,130,0.12)',  border: 'rgba(76,175,130,0.3)'  }
+                        : { label: '📋 Upcoming', color: '#f0a500', bg: 'rgba(240,165,0,0.10)',   border: 'rgba(240,165,0,0.3)'   }
+                    }
+                  />
+                ))
+              : <EmptySection label="planned" />
+          )}
         </View>
 
         {/* ── ACCOUNT SETTINGS ── */}
@@ -261,6 +346,25 @@ const styles = StyleSheet.create({
   emptyIcon:     { fontSize: 32, marginBottom: 10 },
   emptyTitle:    { color: WHITE, fontSize: 14, fontWeight: '700', marginBottom: 6, textAlign: 'center' },
   emptySubtitle: { color: GREENLT, fontSize: 11, lineHeight: 17, textAlign: 'center' },
+
+  // Destination cards
+  destCard: {
+    backgroundColor: DARK2, borderRadius: 12, padding: 14, marginBottom: 10,
+    borderWidth: 1, borderColor: 'rgba(76,175,130,0.12)',
+  },
+  destCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  destCardEmoji:  { fontSize: 22 },
+  destCardName:   { color: WHITE, fontSize: 14, fontWeight: '700' },
+  destCardLocation: { color: GREENLT, fontSize: 11, marginTop: 2 },
+  destCardMeta: {
+    color: GREEN, fontSize: 11, fontWeight: '500',
+    marginTop: 8, marginLeft: 4,
+  },
+  destBadge: {
+    paddingHorizontal: 8, paddingVertical: 3,
+    borderRadius: 8, borderWidth: 1,
+  },
+  destBadgeText: { fontSize: 10, fontWeight: '700' },
 
   settingsSection: { marginHorizontal: 16, marginTop: 24 },
   settingsSectionTitle: {

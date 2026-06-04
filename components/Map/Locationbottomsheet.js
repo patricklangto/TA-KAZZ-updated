@@ -3,8 +3,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Modal, TouchableOpacity,
   Image, Animated, Dimensions, TouchableWithoutFeedback,
-  ScrollView, Clipboard, Alert,
+  ScrollView, Clipboard,
 } from 'react-native';
+import { useSave } from '../../context/SaveContext';
+import { usePlanner } from '../../context/PlannerContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const PLACEHOLDER = 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&q=80';
@@ -88,11 +90,37 @@ function ReviewsSection({ reviews }) {
   );
 }
 
+// ── Bookmark button ────────────────────────────────────────────────────
+function BookmarkButton({ location }) {
+  const { isSaved, toggleSave } = useSave();
+  const saved = isSaved(location.id);
+
+  // Bounce animation on press
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const handlePress = () => {
+    Animated.sequence([
+      Animated.spring(scale, { toValue: 1.35, useNativeDriver: true, bounciness: 12 }),
+      Animated.spring(scale, { toValue: 1,    useNativeDriver: true, bounciness: 6  }),
+    ]).start();
+    toggleSave(location);
+  };
+
+  return (
+    <Animated.View style={[ss.bookmarkBtn, { transform: [{ scale }] }]}>
+      <TouchableOpacity onPress={handlePress} activeOpacity={0.8} style={ss.bookmarkInner}>
+        <Text style={ss.bookmarkIcon}>{saved ? '🔖' : '🏷️'}</Text>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
+
 // ── Main component ─────────────────────────────────────────────────────
-export default function LocationBottomSheet({ location, onClose }) {
+export default function LocationBottomSheet({ location, onClose, navigation }) {
   const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const scrollRef  = useRef(null);
   const [copied, setCopied] = useState(false);
+  const { createTrip } = usePlanner();
 
   const type   = location?.type?.toLowerCase();
   const config = TYPE_CONFIG[type] || TYPE_CONFIG.default;
@@ -124,6 +152,16 @@ export default function LocationBottomSheet({ location, onClose }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+const handlePlanTrip = async () => {
+  const tripId = await createTrip(location);
+  navigation.navigate('Plan', { tripId });
+  Animated.timing(slideAnim, {
+    toValue: SCREEN_HEIGHT,
+    duration: 250,
+    useNativeDriver: true,
+  }).start(() => onClose());
+};
 
   if (!location) return null;
 
@@ -161,6 +199,10 @@ export default function LocationBottomSheet({ location, onClose }) {
               {type?.charAt(0).toUpperCase() + type?.slice(1)}
             </Text>
           </View>
+
+          {/* ── Bookmark button (top-left of image) ── */}
+          <BookmarkButton location={location} />
+
           {/* Close */}
           <TouchableOpacity style={ss.closeBtn} onPress={handleClose}>
             <Text style={ss.closeBtnText}>✕</Text>
@@ -174,8 +216,11 @@ export default function LocationBottomSheet({ location, onClose }) {
           contentContainerStyle={ss.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Name */}
-          <Text style={ss.name}>{location.name}</Text>
+          {/* Name + save label */}
+          <View style={ss.nameRow}>
+            <Text style={ss.name}>{location.name}</Text>
+            <SavedLabel locationId={location.id} />
+          </View>
 
           {/* Location line */}
           {location.locationLabel ? (
@@ -270,10 +315,32 @@ export default function LocationBottomSheet({ location, onClose }) {
             </>
           ) : null}
 
+          {/* ── Plan a Trip ── */}
+          <View style={ss.planRow}>
+            <TouchableOpacity
+              style={ss.planBtn}
+              onPress={handlePlanTrip}
+              activeOpacity={0.85}
+            >
+              <Text style={ss.planBtnText}>📋  Plan a Trip Here</Text>
+            </TouchableOpacity>
+          </View>
+
           <View style={{ height: 40 }} />
         </ScrollView>
       </Animated.View>
     </Modal>
+  );
+}
+
+// Small inline label shown next to the name when saved
+function SavedLabel({ locationId }) {
+  const { isSaved } = useSave();
+  if (!isSaved(locationId)) return null;
+  return (
+    <View style={ss.savedBadge}>
+      <Text style={ss.savedBadgeText}>Saved</Text>
+    </View>
   );
 }
 
@@ -315,6 +382,20 @@ const ss = StyleSheet.create({
   },
   badgeIcon: { fontSize: 12 },
   badgeText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+
+  // Bookmark
+  bookmarkBtn: {
+    position: 'absolute', top: 10, left: 12,
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  bookmarkInner: {
+    width: 36, height: 36, borderRadius: 18,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  bookmarkIcon: { fontSize: 17 },
+
   closeBtn: {
     position: 'absolute', top: 10, right: 12,
     width: 30, height: 30, borderRadius: 15,
@@ -328,7 +409,14 @@ const ss = StyleSheet.create({
   scrollContent: { paddingHorizontal: 18, paddingTop: 14 },
 
   // Name + location
-  name: { color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: 0.2, marginBottom: 4 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' },
+  name: { color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: 0.2 },
+  savedBadge: {
+    backgroundColor: 'rgba(240,165,0,0.15)',
+    borderWidth: 1, borderColor: '#f0a500',
+    borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2,
+  },
+  savedBadgeText: { color: '#f0a500', fontSize: 10, fontWeight: '700' },
   locationLine: { color: '#7a9e6a', fontSize: 13, fontWeight: '500', marginBottom: 10 },
 
   // Stats row
@@ -440,4 +528,25 @@ const ss = StyleSheet.create({
   highlightIcon: { fontSize: 14 },
   highlightText: { color: '#4CAF82', fontSize: 11, fontWeight: '600' },
   aboutText: { color: 'rgba(255,255,255,0.65)', fontSize: 13, lineHeight: 20 },
+
+  // Plan Trip button
+  planRow: { marginTop: 24 },
+  planBtn: {
+    backgroundColor: '#f0a500',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  planBtnText: {
+    color: '#0a1f14',
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
 });

@@ -39,7 +39,7 @@ export default function HomeScreen({ navigation }) {
 
       {/* Map fills all remaining space between header and tab bar */}
       <View style={styles.mapContainer}>
-        <AppMap />
+        <AppMap  navigation={navigation} />
       </View>
 
       {/* Fixed tab bar at bottom — respects safe area internally */}
