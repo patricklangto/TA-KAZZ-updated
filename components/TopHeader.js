@@ -27,8 +27,11 @@ export default function TopHeader({ userProfile, onProfilePress }) {
       <View style={styles.container}>
         {/* App brand / title */}
         <View style={styles.brandRow}>
-          <Text style={styles.brandIcon}>🥾</Text>
-          <Text style={styles.brandName}>TrailMate</Text>
+                <Image 
+        source={require('../assets/takazz-icon.png')} 
+        style={styles.brandIcon} 
+      />
+          <Text style={styles.brandName}>Ta-Kazz</Text>
         </View>
 
         {/* Greeting + profile */}
@@ -85,7 +88,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   brandIcon: {
-    fontSize: 18,
+    width: 40,  // Adjust size as needed
+    height: 40,
+    marginRight: 8,
   },
   brandName: {
     color: '#A8D5B5',

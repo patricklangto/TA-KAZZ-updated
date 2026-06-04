@@ -9,7 +9,8 @@ import LandingScreen from '../screens/LandingScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 
 
-import Profile from '../components/Profile';
+import Profile from '../screens/Profile';
+import Edit from '../screens/EditProfileScreen';
 import Planner from '../components/Tabbar/Planner';
 import Save from '../components/Tabbar/Save';
 const Stack = createStackNavigator();
@@ -31,6 +32,7 @@ function AppStack() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Home" component={HomeScreen} />
       <Stack.Screen name="Profile" component={Profile}/>
+      <Stack.Screen name="Edit" component={Edit}/>
       <Stack.Screen name='Plan' component={Planner}/>
       <Stack.Screen name='Save' component={Save}/>
     </Stack.Navigator>
