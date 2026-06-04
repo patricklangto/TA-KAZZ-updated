@@ -280,7 +280,6 @@ export default function AppMap({ navigation }) {
               <View style={styles.crosshairV} />
               <View style={styles.crosshairDot} />
             </View>
-            <Text style={styles.locateBtnText}>Locate Me</Text>
           </>
         )}
       </TouchableOpacity>
@@ -432,8 +431,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#4CAF82',
   },
   crosshairDot: {
-    width: 6,
-    height: 6,
+    width: 10,
+    height: 10,
     borderRadius: 3,
     backgroundColor: '#4CAF82',
   },

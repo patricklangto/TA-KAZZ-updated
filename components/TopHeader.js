@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Image,
-  SafeAreaView,
 } from 'react-native';
 import { COLORS } from '../constants/theme';
 
@@ -23,7 +22,6 @@ export default function TopHeader({ userProfile, onProfilePress }) {
   const avatarUri = userProfile?.photoURL;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         {/* App brand / title */}
         <View style={styles.brandRow}>
@@ -57,14 +55,10 @@ export default function TopHeader({ userProfile, onProfilePress }) {
           </TouchableOpacity>
         </View>
       </View>
-    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: '#0A2416',
-  },
   container: {
     flexDirection: 'row',
     justifyContent: 'space-between',

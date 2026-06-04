@@ -1,12 +1,12 @@
 // components/Tabbar/Planner.js
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
+  View, Text, StyleSheet, TouchableOpacity,
   ScrollView, StatusBar, Alert, TextInput, Modal, Platform,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { usePlanner } from '../../context/PlannerContext';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 const DARK    = '#0a1f14';
 const DARK2   = '#1a4530';
 const DARK3   = '#276640';

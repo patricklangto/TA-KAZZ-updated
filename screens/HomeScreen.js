@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import AppMap from '../components/AppMap';
 import TopHeader from '../components/TopHeader';
 import BottomTabBar from '../components/Bottomtabbar';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 export default function HomeScreen({ navigation }) {
   const { userProfile } = useAuth();
   const [activeTab, setActiveTab] = useState('Map');
@@ -29,6 +29,7 @@ export default function HomeScreen({ navigation }) {
   };
 
   return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#0A2416' }} edges={['top', 'bottom']}>
     <View style={styles.container}>
 
       {/* Fixed header at top — respects safe area internally */}
@@ -49,6 +50,7 @@ export default function HomeScreen({ navigation }) {
       />
 
     </View>
+    </SafeAreaView>
   );
 }
 

@@ -2,13 +2,13 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  SafeAreaView, ScrollView, StatusBar, Alert,
+ ScrollView, StatusBar, Alert,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useSave } from '../context/SaveContext';
 import { usePlanner } from '../context/PlannerContext';
 import { useVisited } from '../context/VisitedContext';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 // ── Colour tokens ─────────────────────────────────────────────────────────────
 const DARK    = '#0a1f14';
 const DARK2   = '#1a4530';

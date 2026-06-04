@@ -6,11 +6,10 @@ import {
   View, 
   TextInput, 
   TouchableOpacity, 
-  SafeAreaView, 
   StatusBar 
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS } from '../constants/theme'; // Adjust path if needed
 
 export default function LoginScreen({ navigation }) {
@@ -35,7 +34,7 @@ const handleLogin = async () => {
       
       <View style={styles.innerContainer}>
         {/* Top Header / Back Button navigation */}
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Landing')}>
           <Text style={styles.backText}>← Home</Text>
         </TouchableOpacity>
 

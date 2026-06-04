@@ -2,14 +2,14 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  SafeAreaView, ScrollView, StatusBar,
+  ScrollView, StatusBar,
   TextInput, ActivityIndicator, Alert,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../config/firebaseconfig';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 // ── Colour tokens ─────────────────────────────────────────────────────────────
 const DARK    = '#0a1f14';
 const DARK2   = '#1a4530';

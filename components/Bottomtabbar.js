@@ -5,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
 } from 'react-native';
 
 // Keys must match the route names in AppNavigator exactly
@@ -17,7 +16,6 @@ const TABS = [
 
 export default function BottomTabBar({ activeTab = 'Map', onTabChange }) {
   return (
-    <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -37,14 +35,10 @@ export default function BottomTabBar({ activeTab = 'Map', onTabChange }) {
           );
         })}
       </View>
-    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: '#0A2416',
-  },
   container: {
     flexDirection: 'row',
     backgroundColor: '#0A2416',

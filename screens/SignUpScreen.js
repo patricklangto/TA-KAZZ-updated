@@ -6,13 +6,12 @@ import {
   View,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../constants/theme';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 export default function SignUpScreen({ navigation }) {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -66,13 +65,6 @@ export default function SignUpScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.innerContainer}>
-          {/* Back to Login */}
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.backText}>← Back to Login</Text>
-          </TouchableOpacity>
 
           {/* Header */}
           <Text style={styles.titleText}>Create account</Text>
@@ -138,7 +130,7 @@ export default function SignUpScreen({ navigation }) {
           {/* Login Link */}
           <TouchableOpacity
             style={styles.loginContainer}
-            onPress={() => navigation.goBack()}
+            onPress={() => navigation.navigate('Login')}
           >
             <Text style={styles.loginText}>
               Already have an account?{' '}

@@ -7,7 +7,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { COLORS } from '../constants/theme';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 const STATS = [
   { value: '12',    label: 'Destinations' },
   { value: '2,465', label: 'Highest MASL' },
@@ -17,6 +17,7 @@ const STATS = [
 
 export default function LandingScreen({ navigation }) {
   return (
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#0A2416' }} edges={['top', 'bottom']}>
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.darkest} />
 
@@ -131,6 +132,7 @@ export default function LandingScreen({ navigation }) {
       </View>
     </ScrollView>
     </View>
+    </SafeAreaView>
   );
 }
 
