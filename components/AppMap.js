@@ -241,6 +241,8 @@ export default function AppMap({ navigation }) {
           latitudeDelta:  1.2,
           longitudeDelta: 1.2,
         }}
+        showsUserLocationButton={false} 
+  showsMyLocationButton={false}
       >
         {visibleLocations.map((item) => {
           const typeKey     = item?.type?.toLowerCase();
@@ -297,6 +299,7 @@ export default function AppMap({ navigation }) {
         location={selectedLocation}
         onClose={() => setSelectedLocation(null)}
         onMoreDetails={handleMoreDetails}
+        navigation={navigation}
       />
     </View>
   );
