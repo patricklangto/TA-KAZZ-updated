@@ -23,7 +23,6 @@ if (Platform.OS === 'web') {
     persistence: browserLocalPersistence,
   });
 } else {
-  const { getReactNativePersistence } = require('firebase/auth');
   try {
     auth = initializeAuth(app, {
       persistence: getReactNativePersistence(AsyncStorage),

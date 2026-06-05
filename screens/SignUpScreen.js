@@ -44,10 +44,9 @@ export default function SignUpScreen({ navigation }) {
       setIsLoading(true);
       // Creates user in Firebase Auth + Firestore users collection
       await handleSignUp(email.trim(), password, displayName.trim());
-      // onAuthStateChanged in AuthContext fires → user state updates →
-      // AppNavigator automatically switches to Home screen
-      navigation.navigate('Login');
-    alert('Account created! Please log in.');
+      // onAuthStateChanged fires → user state updates →
+      // AppNavigator automatically swaps AuthStack for AppStack → lands on Home.
+      // No manual navigation needed here.
     } catch (error) {
       alert('Sign Up Failed: ' + error.message);
     } finally {
