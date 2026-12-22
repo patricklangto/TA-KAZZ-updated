@@ -1,0 +1,15 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each user can only read and change their own profile, saved places, trips, routes and photos.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Hiking places: the app only reads them. Edit them from the Firebase console.
+    match /locations/{id} {
+      allow read: if request.auth != null;
+    }
+  }
+}

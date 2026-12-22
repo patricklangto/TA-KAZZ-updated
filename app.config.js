@@ -42,6 +42,14 @@ export default {
         locationWhenInUsePermission: "Allow the app to access your location."
       }
     ],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "Allow the app to open your photos so you can add a landmark picture.",
+        cameraPermission: false,
+        microphonePermission: false
+      }
+    ],
     "@react-native-community/datetimepicker"
   ],
   extra: {

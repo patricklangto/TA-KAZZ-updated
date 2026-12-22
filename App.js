@@ -5,6 +5,7 @@ import AppNavigator from './navigation/AppNavigator';
 import { AuthProvider } from './context/AuthContext';
 import { SaveProvider } from './context/SaveContext';
 import { PlannerProvider } from './context/PlannerContext';
+import { RouteProvider } from './context/RouteContext';
 import { VisitedProvider } from './context/VisitedContext';
 export default function App() {
   return (
@@ -12,9 +13,11 @@ export default function App() {
       <SaveProvider>
         <PlannerProvider>
         <VisitedProvider>
+            <RouteProvider>
             <NavigationContainer>
             <AppNavigator />
             </NavigationContainer>
+            </RouteProvider>
         </VisitedProvider>
         </PlannerProvider>
       </SaveProvider>

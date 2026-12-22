@@ -7,6 +7,10 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebaseconfig';
 import LocationBottomSheet from './Map/Locationbottomsheet';
 import LocationListSheet from './Map/LocationListSheet';
+import RouteOverlay, { BACOLOD } from './Map/RouteOverlay';
+import RouteDetailSheet from './Map/RouteDetailSheet';
+import { useRoutes } from '../context/RouteContext';
+import { linePoints } from '../utils/routes';
 
 const TYPE_CONFIG = {
   mountain: { bg: '#4CAF82', image: require('../assets/custommarkerimage/mountain.png'), label: 'Mountain', emoji: '🏔️' },
@@ -92,6 +96,44 @@ export default function AppMap({ navigation }) {
   const [activeFilter, setActiveFilter]         = useState(null);   // null = show all
   const [listSheetOpen, setListSheetOpen]       = useState(false);
   const mapRef = useRef(null);
+  const mapHeight = useRef(0);
+  const { routes, routesError } = useRoutes();
+  const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
+  const [selectedRouteId, setSelectedRouteId] = useState(null);
+  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? null;
+
+  const switchMode = (next) => {
+    setMode(next);
+    setSelectedRouteId(null);
+    setSelectedLocation(null);
+    setActiveFilter(null);
+    setListSheetOpen(false);
+  };
+
+  // Show the whole selected line above the details sheet
+  useEffect(() => {
+    if (!selectedRoute) return;
+    const points = linePoints(selectedRoute).map(({ latitude, longitude }) => ({ latitude, longitude }));
+    if (points.length === 1) {
+      // Centre a little south of the pin so it isn't hidden by the sheet
+      mapRef.current?.animateToRegion(
+        { latitude: points[0].latitude - 0.004, longitude: points[0].longitude, latitudeDelta: 0.015, longitudeDelta: 0.015 }, 600
+      );
+    } else {
+      mapRef.current?.fitToCoordinates(points, {
+        edgePadding: { top: 90, right: 50, bottom: mapHeight.current * 0.58 + 30, left: 50 }, animated: true,
+      });
+    }
+  }, [selectedRoute]);
+
+  // Hiking places are spread over Negros, so zoom out to them when that section opens
+  useEffect(() => {
+    if (mode !== 'hiking' || !locations.length) return;
+    mapRef.current?.fitToCoordinates(
+      locations.map((l) => l.coordinate),
+      { edgePadding: { top: 120, right: 60, bottom: 150, left: 60 }, animated: true }
+    );
+  }, [mode, locations]);
 
   useEffect(() => {
     const fetchLocations = async () => {
@@ -130,14 +172,6 @@ export default function AppMap({ navigation }) {
 
         setLocations(data);
 
-        if (data.length > 0) {
-          setTimeout(() => {
-            mapRef.current?.fitToCoordinates(
-              data.map((l) => ({ latitude: l.latitude, longitude: l.longitude })),
-              { edgePadding: { top: 80, right: 60, bottom: 150, left: 60 }, animated: true }
-            );
-          }, 600);
-        }
       } catch (error) {
         console.error('Error fetching locations:', error);
       } finally {
@@ -217,17 +251,8 @@ export default function AppMap({ navigation }) {
       })
     : [];
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#4CAF82" />
-        <Text style={styles.loadingText}>Loading map…</Text>
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={(e) => { mapHeight.current = e.nativeEvent.layout.height; }}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
@@ -235,16 +260,20 @@ export default function AppMap({ navigation }) {
         zoomTapEnabled={true}
         zoomControlEnabled={true}
         showsUserLocation={true}
-        initialRegion={{
-          latitude:      10.4119,
-          longitude:     123.0922,
-          latitudeDelta:  1.2,
-          longitudeDelta: 1.2,
-        }}
+        initialRegion={BACOLOD}
         showsUserLocationButton={false} 
   showsMyLocationButton={false}
       >
-        {visibleLocations.map((item) => {
+        {mode === 'commute' && routes.map((r) => (
+          <RouteOverlay
+            key={r.id}
+            route={r}
+            showStops={r.id === selectedRouteId}
+            onPress={() => setSelectedRouteId(r.id)}
+          />
+        ))}
+
+        {mode === 'hiking' && visibleLocations.map((item) => {
           const typeKey     = item?.type?.toLowerCase();
           const resolvedKey = TYPE_CONFIG[typeKey] ? typeKey : 'default';
           const config      = TYPE_CONFIG[resolvedKey];
@@ -261,8 +290,32 @@ export default function AppMap({ navigation }) {
         {userLocation && <UserLocationMarker coordinate={userLocation} />}
       </MapView>
 
+      {/* Commute | Hiking */}
+      <View style={styles.modeBar}>
+        {[['commute', '🚌 Commute'], ['hiking', '🥾 Hiking']].map(([key, label]) => (
+          <TouchableOpacity
+            key={key}
+            style={[styles.modeBtn, mode === key && styles.modeBtnActive]}
+            onPress={() => switchMode(key)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === key }}
+          >
+            <Text style={[styles.modeText, mode === key && styles.modeTextActive]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       {/* Filter button bar */}
-      <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />
+      {mode === 'hiking' && <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />}
+      {mode === 'hiking' && loading && <ActivityIndicator style={styles.loading} size="large" color="#0A2416" />}
+
+      {mode === 'commute' && (routesError || routes.length === 0) && (
+        <View style={styles.notice} pointerEvents="none">
+          <Text style={styles.noticeText}>
+            {routesError ? 'Your spots could not be loaded.' : 'No spots yet. Add the first place you ride from.'}
+          </Text>
+        </View>
+      )}
 
       {/* Locate Me button */}
       <TouchableOpacity
@@ -284,6 +337,12 @@ export default function AppMap({ navigation }) {
         )}
       </TouchableOpacity>
 
+      {mode === 'commute' && !selectedRoute && (
+        <TouchableOpacity style={styles.addSpotBtn} onPress={() => navigation.navigate('RouteForm')}>
+          <Text style={styles.addSpotText}>+ Add a spot</Text>
+        </TouchableOpacity>
+      )}
+
       {/* List bottom sheet — shown when a filter is active */}
       <LocationListSheet
         visible={listSheetOpen}
@@ -300,6 +359,14 @@ export default function AppMap({ navigation }) {
         onMoreDetails={handleMoreDetails}
         navigation={navigation}
       />
+
+      {selectedRoute && (
+        <RouteDetailSheet
+          route={selectedRoute}
+          onClose={() => setSelectedRouteId(null)}
+          onEdit={() => navigation.navigate('RouteForm', { routeId: selectedRoute.id })}
+        />
+      )}
     </View>
   );
 }
@@ -338,7 +405,7 @@ const userPinStyles = StyleSheet.create({
 const filterStyles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    top: 16,
+    top: 68,
     left: 0,
     right: 0,
   },
@@ -378,11 +445,25 @@ const filterStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  loadingContainer: {
-    flex: 1, justifyContent: 'center', alignItems: 'center',
-    backgroundColor: '#0A2416', gap: 12,
+  loading: { position: 'absolute', top: '45%', alignSelf: 'center' },
+  modeBar: {
+    position: 'absolute', top: 12, alignSelf: 'center', flexDirection: 'row',
+    backgroundColor: '#0A2416', borderRadius: 24, padding: 4, elevation: 4,
   },
-  loadingText: { color: '#4CAF82', fontSize: 14, fontWeight: '500' },
+  modeBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 20 },
+  modeBtnActive: { backgroundColor: '#f0a500' },
+  modeText: { color: '#a0c4b0', fontSize: 14, fontWeight: '600' },
+  modeTextActive: { color: '#000' },
+  notice: {
+    position: 'absolute', top: 72, alignSelf: 'center', maxWidth: '85%',
+    backgroundColor: '#0A2416', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,
+  },
+  noticeText: { color: '#fff', fontSize: 13, textAlign: 'center' },
+  addSpotBtn: {
+    position: 'absolute', bottom: 24, alignSelf: 'center', minHeight: 48, justifyContent: 'center',
+    backgroundColor: '#f0a500', borderRadius: 24, paddingHorizontal: 24, elevation: 5,
+  },
+  addSpotText: { color: '#000', fontSize: 15, fontWeight: '700' },
 
   locateBtn: {
     position: 'absolute',
