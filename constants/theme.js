@@ -10,6 +10,8 @@ export const COLORS = {
   borderInput: '#276640',// Input field borders
   textMuted: '#7aaa90',  // Subtitles, labels, and secondary links
   textLight: '#a0c4b0',  // Placeholder / Input text
+  bar: '#0A2416',        // Top and bottom bars, map buttons
+  line: 'rgba(255,255,255,0.08)', // Thin dividers
   accent: '#f0a500',     // UI Amber/Orange Accent (Btn & highlights)
   white: '#ffffff',
   black: '#000000',

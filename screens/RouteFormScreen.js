@@ -8,6 +8,7 @@ import { Alert } from '../utils/alert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import Icon from '../components/Icon';
 import Dropdown from '../components/Dropdown';
 import RoutePickerMap from '../components/Map/RoutePickerMap';
 import { useRoutes } from '../context/RouteContext';
@@ -42,7 +43,7 @@ function StopRow({ label, stop, active, onName, onPin, children }) {
       />
       <TouchableOpacity style={[styles.pinBtn, active && styles.pinBtnActive]} onPress={onPin}>
         <Text style={[styles.pinText, active && { color: COLORS.black }]}>
-          {active ? 'Tap map' : hasPin(stop) ? '✓ Move pin' : '📍 Set pin'}
+          {active ? 'Tap map' : hasPin(stop) ? 'Move pin' : 'Set pin'}
         </Text>
       </TouchableOpacity>
       {children}
@@ -50,10 +51,10 @@ function StopRow({ label, stop, active, onName, onPin, children }) {
   );
 }
 
-function SmallBtn({ text, label, onPress }) {
+function SmallBtn({ icon, label, onPress }) {
   return (
     <TouchableOpacity style={styles.smallBtn} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-      <Text style={styles.smallBtnText}>{text}</Text>
+      <Icon name={icon} />
     </TouchableOpacity>
   );
 }
@@ -178,8 +179,8 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.topBtn}>
-          <Text style={styles.back}>← Back</Text>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.topBtn} accessibilityRole="button" accessibilityLabel="Back">
+          <Icon name="arrow-left" size={24} />
         </TouchableOpacity>
         <Text style={styles.topTitle}>{route.id ? 'Edit spot' : 'Add a spot'}</Text>
         <TouchableOpacity onPress={keepDraft} disabled={saving} style={styles.topBtn}>
@@ -250,7 +251,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
               onPin={() => setTarget(target === key ? null : key)}
             >
               {route[key] && (
-                <SmallBtn text="✕" label={`Clear ${key}`} onPress={() => {
+                <SmallBtn icon="close" label={`Clear ${key}`} onPress={() => {
                   setRoute((r) => ({ ...r, [key]: null }));
                   if (target === key) setTarget(null);
                 }} />
@@ -269,8 +270,8 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
               onName={(name) => updateStop(p.id, { name })}
               onPin={() => setTarget(target === p.id ? null : p.id)}
             >
-              {i > 0 && <SmallBtn text="↑" label="Move up" onPress={() => moveUp(i)} />}
-              <SmallBtn text="✕" label="Remove passing spot" onPress={() => removeStop(p.id)} />
+              {i > 0 && <SmallBtn icon="arrow-up" label="Move up" onPress={() => moveUp(i)} />}
+              <SmallBtn icon="close" label="Remove passing spot" onPress={() => removeStop(p.id)} />
             </StopRow>
           ))}
           <TouchableOpacity style={styles.addBtn} onPress={addStop}>
@@ -294,7 +295,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
                 onChangeText={(amount) => setFare(i, { amount })}
               />
               {fares.length > 1 && (
-                <SmallBtn text="✕" label="Remove fare" onPress={() => setFares((rows) => rows.filter((_, j) => j !== i))} />
+                <SmallBtn icon="close" label="Remove fare" onPress={() => setFares((rows) => rows.filter((_, j) => j !== i))} />
               )}
             </View>
           ))}
@@ -321,7 +322,6 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 },
   topBtn: { minHeight: 48, justifyContent: 'center' },
   topTitle: { flex: 1, color: COLORS.white, fontSize: 17, fontWeight: '700' },
-  back: { color: COLORS.textLight, fontSize: 15 },
   draft: { color: COLORS.textLight, fontSize: 14, fontWeight: '600' },
   save: { color: COLORS.accent, fontSize: 16, fontWeight: '700' },
   map: { height: '34%', overflow: 'hidden', backgroundColor: COLORS.bgInput },
@@ -341,7 +341,6 @@ const styles = StyleSheet.create({
   pinBtnActive: { backgroundColor: COLORS.accent },
   pinText: { color: COLORS.accent, fontSize: 12, fontWeight: '700' },
   smallBtn: { width: 34, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-  smallBtnText: { color: COLORS.textLight, fontSize: 17 },
   addBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   addText: { color: COLORS.accent, fontSize: 14, fontWeight: '700' },
   photo: { width: '100%', height: 160, borderRadius: 10 },

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Alert } from '../../utils/alert';
 import FareTable from '../FareTable';
+import Icon from '../Icon';
 import { useRoutes } from '../../context/RouteContext';
 import { COLORS, WIDE } from '../../constants/theme';
 import { destination, priceRange, saveProblem, transportsOf } from '../../utils/routes';
@@ -49,14 +50,14 @@ export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
           <Text style={styles.label}>{route.label}</Text>
         </View>
         <TouchableOpacity style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
-          <Text style={styles.closeText}>✕</Text>
+          <Icon name="close" />
         </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.text}>{transports.join(', ')}  ·  {priceRange(route)}</Text>
-        <Text style={styles.text}>🟢 {route.start?.name ?? 'No start set'}</Text>
-        <Text style={styles.text}>🔴 {end?.name ?? 'No end set'}</Text>
+        <View style={styles.stopRow}><Icon name="map-marker" color="#3fae5a" /><Text style={styles.text}>{route.start?.name ?? 'No start set'}</Text></View>
+        <View style={styles.stopRow}><Icon name="map-marker" color="#ff5a4d" /><Text style={styles.text}>{end?.name ?? 'No end set'}</Text></View>
 
         {photo && (
           <TouchableOpacity onPress={() => setFullPhoto(true)} accessibilityRole="button" accessibilityLabel="Show the whole photo">
@@ -106,9 +107,9 @@ const styles = StyleSheet.create({
   title: { color: COLORS.white, fontSize: 19, fontWeight: '700' },
   label: { color: COLORS.accent, fontSize: 14, fontWeight: '600', marginTop: 2 },
   close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  closeText: { color: COLORS.textLight, fontSize: 17 },
   body: { padding: 18, paddingTop: 8, paddingBottom: 28, gap: 6 },
   text: { color: COLORS.white, fontSize: 14 },
+  stopRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   photo: { width: '100%', height: 130, borderRadius: 12, marginTop: 6 },
   heading: { color: COLORS.white, fontSize: 15, fontWeight: '700', marginTop: 14 },
   stop: { color: COLORS.white, fontSize: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.bgInput },

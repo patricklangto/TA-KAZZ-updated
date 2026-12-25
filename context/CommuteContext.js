@@ -8,7 +8,7 @@ import useSynced from './useSynced';
 const CommuteContext = createContext(null);
 
 // The one commute for a trip being made now. Starting another replaces it.
-const QUICK = 'quick';
+export const QUICK = 'quick';
 
 const newId = () => `c${Date.now()}`;
 

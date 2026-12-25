@@ -4,13 +4,16 @@ import { FlatList, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Alert } from '../utils/alert';
 import { COLORS, WIDE } from '../constants/theme';
+import BottomTabBar from '../components/Bottomtabbar';
+import Icon from '../components/Icon';
 import Dropdown from '../components/Dropdown';
 import FareTable from '../components/FareTable';
 import TotalFare from '../components/TotalFare';
 import SpotCard from '../components/SpotCard';
 import CommuteMap from '../components/Map/CommuteMap';
-import { useCommutes } from '../context/CommuteContext';
+import { QUICK, useCommutes } from '../context/CommuteContext';
 import { useRoutes } from '../context/RouteContext';
+import useMyLocation from '../utils/useMyLocation';
 import { destination, nearestFirst, rideRoute, saveProblem, transportsOf } from '../utils/routes';
 
 const failed = (what) => (e) => {
@@ -53,33 +56,47 @@ function Ride({ number, route, onDrop, onEdit, onRemove }) {
 }
 
 export default function CommuteScreen({ navigation, route: { params } }) {
-  const { quick, commutes, addRide, removeRide, setRideDrop, deleteCommute } = useCommutes();
+  const { quick, commutes, startQuick, addRide, removeRide, setRideDrop, deleteCommute } = useCommutes();
   const { routes } = useRoutes();
   const [picking, setPicking] = useState(false);
+  const { here } = useMyLocation();
   const wide = useWindowDimensions().width >= WIDE;
 
-  const commute = [quick, ...commutes].find((c) => c?.id === params.commuteId);
+  // The Quick tab is also open before there is a quick commute.
+  const isQuick = params.commuteId === QUICK;
+  const commute = isQuick
+    ? quick ?? { id: QUICK, title: 'Quick commute', rides: [] }
+    : commutes.find((c) => c.id === params.commuteId);
   if (!commute) return <SafeAreaView style={styles.screen} />;
 
   const rides = commute.rides.map((ride) => ({ ride, route: rideRoute(ride, routes) }));
   const found = rides.filter((r) => r.route).map((r) => r.route);
   const last = found.length ? destination(found[found.length - 1]) : null;
+  const add = (ride) => (isQuick && !quick ? startQuick(ride) : addRide(commute.id, ride));
 
   const confirmDelete = () => Alert.alert('Delete commute', `Delete "${commute.title}"? Your spots stay.`, [
     { text: 'Cancel', style: 'cancel' },
     {
       text: 'Delete',
       style: 'destructive',
-      onPress: () => deleteCommute(commute.id).then(() => navigation.goBack(), failed('Not deleted')),
+      onPress: () => deleteCommute(commute.id).then(() => { if (!isQuick) navigation.goBack(); }, failed('Not deleted')),
     },
   ]);
 
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.link} onPress={() => navigation.goBack()}><Text style={styles.back}>← Back</Text></TouchableOpacity>
+        {!isQuick && (
+          <TouchableOpacity style={styles.link} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
+            <Icon name="arrow-left" size={24} />
+          </TouchableOpacity>
+        )}
         <Text style={styles.title} numberOfLines={1}>{commute.title}</Text>
-        <TouchableOpacity style={styles.link} onPress={confirmDelete}><Text style={styles.remove}>Delete</Text></TouchableOpacity>
+        {(!isQuick || quick) && (
+          <TouchableOpacity style={styles.link} onPress={confirmDelete} accessibilityRole="button" accessibilityLabel="Delete commute">
+            <Icon name="trash-can-outline" size={22} />
+          </TouchableOpacity>
+        )}
       </View>
 
       <View style={[{ flex: 1 }, wide && { flexDirection: 'row-reverse' }]}>
@@ -87,6 +104,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
           <CommuteMap rides={found} />
         </View>
         <ScrollView style={wide ? styles.listWide : { flex: 1 }} contentContainerStyle={styles.body}>
+          {isQuick && !rides.length && <Text style={styles.text}>For a trip you're making now. Add the first jeep or bus you'll ride.</Text>}
           {rides.map(({ ride, route }, i) => (
             <Ride
               key={ride.id}
@@ -105,18 +123,21 @@ export default function CommuteScreen({ navigation, route: { params } }) {
         </ScrollView>
       </View>
 
+      {isQuick && <BottomTabBar active="Quick" navigation={navigation} />}
+
       <Modal transparent visible={picking} animationType="fade" onRequestClose={() => setPicking(false)}>
         <View style={styles.overlay}>
           <View style={styles.picker}>
             <View style={styles.pickerHead}>
               <Text style={styles.title}>Choose a spot</Text>
               <TouchableOpacity style={styles.link} onPress={() => setPicking(false)} accessibilityRole="button" accessibilityLabel="Close spots">
-                <Text style={styles.back}>✕</Text>
+                <Icon name="close" />
               </TouchableOpacity>
             </View>
-            {last && <Text style={styles.small}>Nearest to {last.name} first.</Text>}
+            {(last || here) && <Text style={styles.small}>Nearest to {last ? last.name : 'you'} first.</Text>}
             <FlatList
-              data={nearestFirst(routes, last)}
+              data={nearestFirst(routes, last ?? here)}
+              ListEmptyComponent={<Text style={styles.text}>No spots yet. Add one on the map first.</Text>}
               keyExtractor={(x) => x.route.id}
               renderItem={({ item }) => (
                 <SpotCard
@@ -124,7 +145,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
                   distance={item.distance}
                   onPress={() => {
                     setPicking(false);
-                    addRide(commute.id, { routeId: item.route.id, dropId: null }).catch(failed('Not added'));
+                    add({ routeId: item.route.id, dropId: null }).catch(failed('Not added'));
                   }}
                 />
               )}
@@ -138,10 +159,9 @@ export default function CommuteScreen({ navigation, route: { params } }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bgDeep },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
+  topBar: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
   title: { flex: 1, color: COLORS.white, fontSize: 17, fontWeight: '700' },
-  link: { minHeight: 48, justifyContent: 'center' },
-  back: { color: COLORS.textLight, fontSize: 15 },
+  link: { minWidth: 44, minHeight: 48, justifyContent: 'center' },
   remove: { color: '#ff8a7a', fontSize: 14, fontWeight: '600' },
   edit: { color: COLORS.accent, fontSize: 14, fontWeight: '600' },
   map: { height: '36%', overflow: 'hidden', backgroundColor: COLORS.bgInput },

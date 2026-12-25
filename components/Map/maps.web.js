@@ -37,7 +37,11 @@ export default React.forwardRef(function MapView({ style, initialRegion, onPress
 
   // A screen behind another one has no size, so moves wait until the map is visible.
   const move = (bounds, options) => {
-    const run = () => mapRef.current.fitBounds(bounds, options);
+    const run = () => {
+      const m = mapRef.current;
+      if (m._animatingZoom) m.once('zoomend', run); // Leaflet ignores a move made during a zoom
+      else m.fitBounds(bounds, options);
+    };
     if (mapRef.current?.getSize().x) run();
     else pending.current = run;
   };
@@ -66,6 +70,7 @@ export default React.forwardRef(function MapView({ style, initialRegion, onPress
     return () => {
       observer.disconnect();
       mapRef.current = null;
+      m._animatingZoom = false; // or Leaflet's zoom timer runs after the map is gone, and throws
       m.remove();
     };
   }, []);

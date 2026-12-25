@@ -10,8 +10,10 @@ import LocationListSheet from './Map/LocationListSheet';
 import RouteOverlay, { BACOLOD } from './Map/RouteOverlay';
 import RouteDetailSheet, { PANEL_WIDTH } from './Map/RouteDetailSheet';
 import DraftList from './Map/DraftList';
-import { WIDE } from '../constants/theme';
-import { useCommutes } from '../context/CommuteContext';
+import { COLORS, WIDE } from '../constants/theme';
+import { QUICK } from '../context/CommuteContext';
+import Icon, { placeIcon } from './Icon';
+import ModeSwitch from './ModeSwitch';
 import { useRoutes } from '../context/RouteContext';
 import { boardingPoint, linePoints, nearestFirst } from '../utils/routes';
 import useMyLocation from '../utils/useMyLocation';
@@ -19,11 +21,11 @@ import AddToCommute from './AddToCommute';
 import NearbySheet from './Map/NearbySheet';
 
 const TYPE_CONFIG = {
-  mountain: { bg: '#4CAF82', image: require('../assets/custommarkerimage/mountain.png'), label: 'Mountain', emoji: '🏔️' },
-  falls:    { bg: '#2196F3', image: require('../assets/custommarkerimage/waterfall.png'), label: 'Waterfall', emoji: '💧' },
-  campsite: { bg: '#FF9800', image: require('../assets/custommarkerimage/campsite.png'), label: 'Campsite',  emoji: '⛺' },
-  farm:     { bg: '#8BC34A', image: require('../assets/custommarkerimage/farm.png'),     label: 'Farm',      emoji: '🌾' },
-  default:  { bg: '#FF3B30', image: require('../assets/custommarkerimage/mountain.png'), label: 'Other',     emoji: '📍' },
+  mountain: { bg: '#4CAF82', image: require('../assets/custommarkerimage/mountain.png'), label: 'Mountain' },
+  falls:    { bg: '#2196F3', image: require('../assets/custommarkerimage/waterfall.png'), label: 'Waterfall' },
+  campsite: { bg: '#FF9800', image: require('../assets/custommarkerimage/campsite.png'), label: 'Campsite' },
+  farm:     { bg: '#8BC34A', image: require('../assets/custommarkerimage/farm.png'),     label: 'Farm' },
+  default:  { bg: '#FF3B30', image: require('../assets/custommarkerimage/mountain.png'), label: 'Other' },
 };
 
 const FILTER_KEYS = ['mountain', 'falls', 'campsite', 'farm'];
@@ -63,7 +65,7 @@ function FilterBar({ activeFilter, onSelect }) {
               onPress={() => onSelect(active ? null : key)}
               activeOpacity={0.8}
             >
-              <Text style={filterStyles.emoji}>{cfg.emoji}</Text>
+              <Icon name={placeIcon(key)} size={16} color={active ? '#fff' : COLORS.textLight} />
               <Text style={[filterStyles.label, active && filterStyles.labelActive]}>
                 {cfg.label}
               </Text>
@@ -86,14 +88,12 @@ export default function AppMap({ navigation }) {
   const wide = useWindowDimensions().width >= WIDE;
   const { routes, routesError, drafts } = useRoutes();
   const [draftsOpen, setDraftsOpen] = useState(false);
-  const [nearbyOpen, setNearbyOpen] = useState(true); // the list opens with the app
+  const [nearbyOpen, setNearbyOpen] = useState(false);
   const [adding, setAdding] = useState(null); // the spot being added to a commute
   const { here, status: locationStatus, retry: retryLocation } = useMyLocation();
   const found = !!here;
   const locating = locationStatus === 'finding';
   const goToMe = useRef(false); // the locate button was tapped before the position was known
-  const { quick } = useCommutes();
-  const openQuick = () => navigation.navigate('Commute', { commuteId: quick.id });
   const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? null;
@@ -124,7 +124,7 @@ export default function AppMap({ navigation }) {
 
   // Open the map where the user is, with their nearest spot if it's close by. Without a location,
   // show their spots. After a spot is added, show that one too.
-  useEffect(() => {
+  const showAround = (listOpen) => {
     if (mode !== 'commute' || selectedRoute) return;
     const added = routes.find((r) => Date.now() - Date.parse(r.createdAt) < 10000);
     const near = here && nearestFirst(routes, here)[0];
@@ -132,9 +132,13 @@ export default function AppMap({ navigation }) {
       ? [here, ...(near?.distance < 5 ? [boardingPoint(near.route)] : []), ...(added ? [boardingPoint(added)] : [])]
       : routes.map(boardingPoint);
     showPoints(points, wide
-      ? { top: 130, right: 60, bottom: 160, left: (nearbyOpen ? PANEL_WIDTH : 0) + 60 }
-      : { top: 130, right: 60, bottom: nearbyOpen ? mapHeight.current * 0.44 + 20 : 190, left: 60 });
-  }, [mode, routes.length, found]);
+      ? { top: 130, right: 60, bottom: 160, left: (listOpen ? PANEL_WIDTH : 0) + 60 }
+      : { top: 130, right: 60, bottom: listOpen ? mapHeight.current * 0.44 + 20 : 190, left: 60 });
+  };
+  useEffect(() => showAround(nearbyOpen), [mode, routes.length, found]);
+
+  // The list covers part of the map, so move what it would hide.
+  const openNearby = () => { setNearbyOpen(true); showAround(true); };
 
   // Show the whole selected line beside or above the details sheet
   useEffect(() => {
@@ -304,20 +308,7 @@ export default function AppMap({ navigation }) {
         })}
       </MapView>
 
-      {/* Commute | Hiking */}
-      <View style={[styles.modeBar, wide && panelOpen && styles.modeBarBesidePanel]}>
-        {[['commute', '🚌 Commute'], ['hiking', '🥾 Hiking']].map(([key, label]) => (
-          <TouchableOpacity
-            key={key}
-            style={[styles.modeBtn, mode === key && styles.modeBtnActive]}
-            onPress={() => switchMode(key)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: mode === key }}
-          >
-            <Text style={[styles.modeText, mode === key && styles.modeTextActive]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <ModeSwitch value={mode} onChange={switchMode} style={[styles.modeBar, wide && panelOpen && styles.modeBarBesidePanel]} />
 
       {/* Filter button bar */}
       {mode === 'hiking' && <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />}
@@ -331,48 +322,40 @@ export default function AppMap({ navigation }) {
 
       {/* Locate Me button */}
       <TouchableOpacity
-        style={[styles.locateBtn, locating && styles.locateBtnDisabled]}
+        style={[styles.roundBtn, styles.locateBtn, locating && { opacity: 0.6 }]}
         onPress={handleLocateMe}
         accessibilityLabel="Show where I am"
         activeOpacity={0.8}
         disabled={locating}
       >
         {locating ? (
-          <ActivityIndicator size="small" color="#4CAF82" />
+          <ActivityIndicator size="small" color={COLORS.white} />
         ) : (
-          <>
-            <View style={styles.crosshairOuter}>
-              <View style={styles.crosshairH} />
-              <View style={styles.crosshairV} />
-              <View style={styles.crosshairDot} />
-            </View>
-          </>
+          <Icon name="crosshairs-gps" size={22} color={COLORS.white} />
         )}
       </TouchableOpacity>
 
       {mode === 'commute' && !selectedRoute && (wide || !showNearby) && (
         <View style={[styles.bottomBar, wide && showNearby && { left: PANEL_WIDTH }]} pointerEvents="box-none">
-          <View style={styles.bottomRow} pointerEvents="box-none">
-            {routes.length > 0 && !showNearby && (
-              <TouchableOpacity style={styles.smallBtn} onPress={() => setNearbyOpen(true)} accessibilityRole="button">
-                <Text style={styles.smallBtnText}>Near you</Text>
-              </TouchableOpacity>
-            )}
-            {quick && !showNearby && (
-              <TouchableOpacity style={styles.smallBtn} onPress={openQuick} accessibilityRole="button">
-                <Text style={styles.smallBtnText}>Quick commute</Text>
-              </TouchableOpacity>
-            )}
-            {drafts.length > 0 && (
-              <TouchableOpacity style={styles.smallBtn} onPress={() => setDraftsOpen(true)} accessibilityRole="button">
-                <Text style={styles.smallBtnText}>Drafts ({drafts.length})</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          {!showNearby && (
-            <TouchableOpacity style={styles.addSpotBtn} onPress={() => navigation.navigate('RouteForm')} accessibilityRole="button">
-              <Text style={styles.addSpotText}>+ Add a spot</Text>
+          {drafts.length > 0 && (
+            <TouchableOpacity style={styles.smallBtn} onPress={() => setDraftsOpen(true)} accessibilityRole="button">
+              <Icon name="file-edit-outline" size={18} color={COLORS.white} />
+              <Text style={styles.smallBtnText}>Drafts ({drafts.length})</Text>
             </TouchableOpacity>
+          )}
+          {!showNearby && (
+            <View style={styles.bottomRow}>
+              {routes.length > 0 && (
+                <TouchableOpacity style={styles.smallBtn} onPress={openNearby} accessibilityRole="button">
+                  <Icon name="format-list-bulleted" size={18} color={COLORS.white} />
+                  <Text style={styles.smallBtnText}>My spots</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity style={[styles.smallBtn, styles.addSpotBtn]} onPress={() => navigation.navigate('RouteForm')} accessibilityRole="button">
+                <Icon name="plus" size={18} color={COLORS.black} />
+                <Text style={[styles.smallBtnText, { color: COLORS.black }]}>Add a spot</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       )}
@@ -390,8 +373,6 @@ export default function AppMap({ navigation }) {
           onOpen={(r) => setSelectedRouteId(r.id)}
           onAdd={setAdding}
           onNewSpot={() => navigation.navigate('RouteForm')}
-          quick={quick}
-          onQuick={openQuick}
           draftCount={drafts.length}
           onDrafts={() => setDraftsOpen(true)}
         />
@@ -427,7 +408,7 @@ export default function AppMap({ navigation }) {
         <AddToCommute
           route={adding}
           onClose={() => setAdding(null)}
-          onAdded={(commuteId) => { setAdding(null); navigation.navigate('Commute', { commuteId }); }}
+          onAdded={(commuteId) => { setAdding(null); navigation.navigate(commuteId === QUICK ? 'Quick' : 'Commute', { commuteId }); }}
         />
       )}
     </View>
@@ -462,9 +443,6 @@ const filterStyles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 4,
   },
-  emoji: {
-    fontSize: 14,
-  },
   label: {
     color: '#aaa',
     fontSize: 13,
@@ -478,15 +456,8 @@ const filterStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loading: { position: 'absolute', top: '45%', alignSelf: 'center' },
-  modeBar: {
-    position: 'absolute', top: 20, alignSelf: 'center', flexDirection: 'row',
-    backgroundColor: '#0A2416', borderRadius: 24, padding: 4, elevation: 4,
-  },
+  modeBar: { position: 'absolute', top: 16 },
   modeBarBesidePanel: { alignSelf: 'auto', right: 16 },
-  modeBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 20 },
-  modeBtnActive: { backgroundColor: '#f0a500' },
-  modeText: { color: '#a0c4b0', fontSize: 14, fontWeight: '600' },
-  modeTextActive: { color: '#000' },
   notice: {
     position: 'absolute', top: 80, alignSelf: 'center', maxWidth: '85%',
     backgroundColor: '#0A2416', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,
@@ -495,63 +466,9 @@ const styles = StyleSheet.create({
   noticeText: { color: '#fff', fontSize: 13, textAlign: 'center' },
   bottomBar: { position: 'absolute', bottom: 24, left: 0, right: 0, alignItems: 'center', gap: 10 },
   bottomRow: { flexDirection: 'row', gap: 8 },
-  smallBtn: { minHeight: 44, justifyContent: 'center', backgroundColor: '#0A2416', borderRadius: 22, paddingHorizontal: 18, elevation: 5 },
-  smallBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  addSpotBtn: {
-    minHeight: 48, justifyContent: 'center', backgroundColor: '#f0a500', borderRadius: 24, paddingHorizontal: 24, elevation: 5,
-  },
-  addSpotText: { color: '#000', fontSize: 15, fontWeight: '700' },
-
-  locateBtn: {
-    position: 'absolute',
-    bottom: 110,
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#0A2416',
-    borderRadius: 24,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
-    shadowRadius: 4,
-    elevation: 5,
-    minWidth: 48,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  locateBtnDisabled: { opacity: 0.6 },
-  locateBtnText: {
-    color: '#4CAF82',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  crosshairOuter: {
-    width: 18,
-    height: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  crosshairH: {
-    position: 'absolute',
-    width: 18,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: '#4CAF82',
-  },
-  crosshairV: {
-    position: 'absolute',
-    width: 2,
-    height: 18,
-    borderRadius: 1,
-    backgroundColor: '#4CAF82',
-  },
-  crosshairDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 3,
-    backgroundColor: '#4CAF82',
-  },
+  smallBtn: { flexDirection: 'row', gap: 6, minHeight: 46, alignItems: 'center', backgroundColor: COLORS.bar, borderRadius: 23, paddingHorizontal: 16 },
+  smallBtnText: { color: COLORS.white, fontSize: 14, fontWeight: '700' },
+  addSpotBtn: { backgroundColor: COLORS.accent },
+  roundBtn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bar },
+  locateBtn: { position: 'absolute', right: 14, bottom: 88 },
 });

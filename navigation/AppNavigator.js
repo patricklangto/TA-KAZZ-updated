@@ -12,8 +12,8 @@ import SignUpScreen from '../screens/SignUpScreen';
 import Profile from '../screens/Profile';
 import Edit from '../screens/EditProfileScreen';
 import Planner from '../screens/Tabbar/Planner';
-import Save from '../screens/Tabbar/Save';
 import Commute from '../screens/CommuteScreen';
+import { QUICK } from '../context/CommuteContext';
 import RouteForm from '../screens/RouteFormScreen';
 const Stack = createStackNavigator();
 
@@ -39,8 +39,9 @@ function AppStack() {
       <Stack.Screen name="Home" component={HomeScreen} />
       <Stack.Screen name="Profile" component={Profile}/>
       <Stack.Screen name="Edit" component={Edit}/>
-      <Stack.Screen name='Plan' component={Planner}/>
-      <Stack.Screen name='Save' component={Save}/>
+      {/* Tabs switch without sliding */}
+      <Stack.Screen name='Quick' component={Commute} initialParams={{ commuteId: QUICK }} options={{ animationEnabled: false }}/>
+      <Stack.Screen name='Plan' component={Planner} options={{ animationEnabled: false }}/>
       <Stack.Screen name='Commute' component={Commute}/>
       <Stack.Screen name='RouteForm' component={RouteForm}/>
     </Stack.Navigator>

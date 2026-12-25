@@ -12,12 +12,14 @@ import {
   Image,
 } from 'react-native';
 
+import Icon from '../Icon';
+
 const TYPE_CONFIG = {
-  mountain: { bg: '#4CAF82', image: require('../../assets/custommarkerimage/mountain.png'), label: 'MOUNTAIN', emoji: '🏔️' },
-  falls:    { bg: '#2196F3', image: require('../../assets/custommarkerimage/waterfall.png'), label: 'WATERFALL', emoji: '💧' },
-  campsite: { bg: '#FF9800', image: require('../../assets/custommarkerimage/campsite.png'), label: 'CAMPSITE',  emoji: '⛺' },
-  farm:     { bg: '#8BC34A', image: require('../../assets/custommarkerimage/farm.png'),     label: 'FARM',      emoji: '🌾' },
-  default:  { bg: '#FF3B30', image: require('../../assets/custommarkerimage/mountain.png'), label: 'OTHER',     emoji: '📍' },
+  mountain: { bg: '#4CAF82', image: require('../../assets/custommarkerimage/mountain.png'), label: 'MOUNTAIN' },
+  falls:    { bg: '#2196F3', image: require('../../assets/custommarkerimage/waterfall.png'), label: 'WATERFALL' },
+  campsite: { bg: '#FF9800', image: require('../../assets/custommarkerimage/campsite.png'), label: 'CAMPSITE' },
+  farm:     { bg: '#8BC34A', image: require('../../assets/custommarkerimage/farm.png'),     label: 'FARM' },
+  default:  { bg: '#FF3B30', image: require('../../assets/custommarkerimage/mountain.png'), label: 'OTHER' },
 };
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
@@ -44,14 +46,14 @@ function LocationCard({ item, onViewLocation }) {
       </View>
 
       {item.locationLabel ? (
-        <Text style={cardStyles.location} numberOfLines={1}>📍 {item.locationLabel}</Text>
+        <Text style={cardStyles.location} numberOfLines={1}>{item.locationLabel}</Text>
       ) : null}
 
       {(hasElev || hasDiff) ? (
         <Text style={cardStyles.meta}>
-          {hasElev ? `${cfg.emoji} ${item.elevation} MASL` : ''}
+          {hasElev ? `${item.elevation} MASL` : ''}
           {hasElev && hasDiff ? '  ·  ' : ''}
-          {hasDiff ? `🎯 ${item.difficulty}` : ''}
+          {hasDiff ? `${item.difficulty}` : ''}
         </Text>
       ) : null}
 
@@ -60,7 +62,7 @@ function LocationCard({ item, onViewLocation }) {
         onPress={() => onViewLocation(item)}
         activeOpacity={0.8}
       >
-        <Text style={cardStyles.viewBtnText}>View location →</Text>
+        <Text style={cardStyles.viewBtnText}>View location</Text>
       </TouchableOpacity>
     </View>
   );
@@ -130,8 +132,8 @@ export default function LocationListSheet({ visible, items, activeFilter, onClos
           </View>
           <Text style={sheetStyles.title}>{title}</Text>
           <Text style={sheetStyles.count}>{items.length}</Text>
-          <TouchableOpacity onPress={onClose} style={sheetStyles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <Text style={sheetStyles.closeBtnText}>✕</Text>
+          <TouchableOpacity onPress={onClose} style={sheetStyles.closeBtn} accessibilityRole="button" accessibilityLabel="Close list" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <Icon name="close" />
           </TouchableOpacity>
         </View>
       </View>
@@ -219,11 +221,6 @@ const sheetStyles = StyleSheet.create({
   },
   closeBtn: {
     padding: 4,
-  },
-  closeBtnText: {
-    color: '#666',
-    fontSize: 16,
-    fontWeight: '600',
   },
   list: {
     paddingHorizontal: 16,

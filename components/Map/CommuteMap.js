@@ -12,6 +12,10 @@ export default function CommuteMap({ rides }) {
   const { here } = useMyLocation();
   const points = rides.flatMap(linePoints).map(({ latitude, longitude }) => ({ latitude, longitude }));
 
+  // With no rides yet, show where the user is.
+  if (!points.length && here) points.push({ latitude: here.latitude, longitude: here.longitude });
+  const target = rides.length ? JSON.stringify(points) : !!here;
+
   const show = () => {
     if (points.length > 1) {
       mapRef.current?.fitToCoordinates(points, { edgePadding: { top: 60, right: 40, bottom: 30, left: 40 }, animated: true });
@@ -19,7 +23,7 @@ export default function CommuteMap({ rides }) {
       mapRef.current?.animateToRegion({ ...points[0], latitudeDelta: 0.015, longitudeDelta: 0.015 }, 600);
     }
   };
-  useEffect(show, [JSON.stringify(points)]);
+  useEffect(show, [target]);
 
   return (
     <MapView

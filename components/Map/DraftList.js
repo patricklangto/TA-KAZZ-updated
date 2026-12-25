@@ -3,6 +3,7 @@ import React from 'react';
 import { FlatList, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Alert } from '../../utils/alert';
 import { COLORS } from '../../constants/theme';
+import Icon from '../Icon';
 import { useRoutes } from '../../context/RouteContext';
 
 const titleOf = (draft) => draft.route.title.trim() || 'Untitled spot';
@@ -32,7 +33,7 @@ export default function DraftList({ visible, onClose, onOpen }) {
           <View style={styles.row}>
             <Text style={styles.heading}>Drafts</Text>
             <TouchableOpacity style={styles.icon} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close drafts">
-              <Text style={styles.iconText}>✕</Text>
+              <Icon name="close" />
             </TouchableOpacity>
           </View>
           <Text style={styles.hint}>Kept on this device only, until you save the spot.</Text>
@@ -52,7 +53,7 @@ export default function DraftList({ visible, onClose, onOpen }) {
                   accessibilityRole="button"
                   accessibilityLabel={`Delete draft ${titleOf(item)}`}
                 >
-                  <Text style={styles.iconText}>🗑️</Text>
+                  <Icon name="trash-can-outline" />
                 </TouchableOpacity>
               </View>
             )}
@@ -75,5 +76,4 @@ const styles = StyleSheet.create({
   draft: { flex: 1, minHeight: 56, justifyContent: 'center' },
   title: { color: COLORS.white, fontSize: 15, fontWeight: '600' },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  iconText: { color: COLORS.textLight, fontSize: 16 },
 });

@@ -23,7 +23,7 @@ export default function LandingScreen({ navigation }) {
 
       {/* ── NAV BAR (fixed, outside ScrollView) ── */}
       <View style={styles.navbar}>
-        <Text style={styles.navLogo}>🏔️  TA KAZZ</Text>
+        <Text style={styles.navLogo}>TA KAZZ</Text>
         <View style={styles.navLinks}>
           <TouchableOpacity onPress={() => navigation.navigate('Login')}>
             <Text style={styles.navLinkText}>Log in</Text>
@@ -99,11 +99,11 @@ export default function LandingScreen({ navigation }) {
               </View>
               <Text style={styles.trailLocation}>{trail.location}</Text>
               <Text style={styles.trailMeta}>
-                🏔️ {trail.masl}  ·  🎯 {trail.difficulty}
+                {trail.masl}  ·  {trail.difficulty}
               </Text>
               <Text style={styles.trailDesc}>{trail.desc}</Text>
               <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-                <Text style={styles.trailLink}>View guide →</Text>
+                <Text style={styles.trailLink}>View guide</Text>
               </TouchableOpacity>
             </View>
           ))}

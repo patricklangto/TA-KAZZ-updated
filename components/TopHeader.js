@@ -7,7 +7,7 @@ import {
   StyleSheet,
   Image,
 } from 'react-native';
-import { COLORS } from '../constants/theme';
+import Icon from './Icon';
 
 export default function TopHeader({ userProfile, onProfilePress }) {
   const initials = userProfile?.displayName
@@ -17,7 +17,7 @@ export default function TopHeader({ userProfile, onProfilePress }) {
         .join('')
         .toUpperCase()
         .slice(0, 2)
-    : '?';
+    : null;
 
   const avatarUri = userProfile?.photoURL;
 
@@ -35,23 +35,23 @@ export default function TopHeader({ userProfile, onProfilePress }) {
         {/* Greeting + profile */}
         <View style={styles.rightRow}>
           <Text style={styles.greeting}>
-            Hi, {userProfile?.displayName?.split(' ')[0] || 'Hiker'} 👋
+            Hi, {userProfile?.displayName?.split(' ')[0] || 'Hiker'}
           </Text>
 
           <TouchableOpacity
             style={styles.avatarButton}
             onPress={onProfilePress}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
           >
             {avatarUri ? (
               <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
             ) : (
               <View style={styles.avatarFallback}>
-                <Text style={styles.avatarInitials}>{initials}</Text>
+                {initials ? <Text style={styles.avatarInitials}>{initials}</Text> : <Icon name="account" color="#fff" />}
               </View>
             )}
-            {/* Online indicator dot */}
-            <View style={styles.onlineDot} />
           </TouchableOpacity>
         </View>
       </View>
@@ -64,13 +64,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#0A2416',
-    paddingVertical: 12,
+    paddingVertical: 8,
     paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 6,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.08)',
   },
@@ -82,9 +77,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   brandIcon: {
-    width: 40,  // Adjust size as needed
-    height: 40,
-    marginRight: 8,
+    width: 32,
+    height: 32,
   },
   brandName: {
     color: '#A8D5B5',
@@ -116,16 +110,12 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    borderWidth: 2,
-    borderColor: '#4CAF82',
   },
   avatarFallback: {
     width: 38,
     height: 38,
     borderRadius: 19,
     backgroundColor: '#2E7D52',
-    borderWidth: 2,
-    borderColor: '#4CAF82',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -134,16 +124,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.5,
-  },
-  onlineDot: {
-    position: 'absolute',
-    bottom: 1,
-    right: 1,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#4CAF82',
-    borderWidth: 2,
-    borderColor: '#0A2416',
   },
 });

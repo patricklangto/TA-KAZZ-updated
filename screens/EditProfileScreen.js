@@ -149,7 +149,7 @@ export default function EditProfileScreen({ navigation }) {
             {/* Read-only fields note */}
             <View style={styles.readonlyNote}>
               <Text style={styles.readonlyNoteText}>
-                🔒  Email and password can be changed in Privacy & Security settings.
+                Email and password can be changed in Privacy & Security settings.
               </Text>
             </View>
 

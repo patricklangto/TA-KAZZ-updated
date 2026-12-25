@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Alert } from '../utils/alert';
 import { COLORS } from '../constants/theme';
+import Icon from './Icon';
 import { useCommutes } from '../context/CommuteContext';
 import { saveProblem } from '../utils/routes';
 
@@ -40,7 +41,7 @@ export default function AddToCommute({ route, onClose, onAdded }) {
           <View style={styles.row}>
             <Text style={styles.heading} numberOfLines={1}>Add {route.title}</Text>
             <TouchableOpacity style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel">
-              <Text style={styles.closeText}>✕</Text>
+              <Icon name="close" />
             </TouchableOpacity>
           </View>
           <Text style={styles.section}>Quick commute</Text>
@@ -104,7 +105,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   heading: { flex: 1, color: COLORS.white, fontSize: 17, fontWeight: '700' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  closeText: { color: COLORS.textLight, fontSize: 17 },
   section: { color: COLORS.white, fontSize: 15, fontWeight: '700', marginTop: 8 },
   pair: { flexDirection: 'row', gap: 8 },
   outline: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: COLORS.accent },
