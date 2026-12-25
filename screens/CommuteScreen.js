@@ -6,6 +6,7 @@ import { Alert } from '../utils/alert';
 import { COLORS, WIDE } from '../constants/theme';
 import Dropdown from '../components/Dropdown';
 import FareTable from '../components/FareTable';
+import TotalFare from '../components/TotalFare';
 import SpotCard from '../components/SpotCard';
 import CommuteMap from '../components/Map/CommuteMap';
 import { useCommutes } from '../context/CommuteContext';
@@ -96,6 +97,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
               onRemove={() => removeRide(commute.id, ride.id).catch(failed('Not removed'))}
             />
           ))}
+          {rides.length > 0 && <View style={styles.card}><TotalFare routes={rides.map((r) => r.route)} /></View>}
           <TouchableOpacity style={styles.next} onPress={() => setPicking(true)} accessibilityRole="button">
             <Text style={styles.nextText}>{rides.length ? '+ Add the next ride' : '+ Add a ride'}</Text>
           </TouchableOpacity>

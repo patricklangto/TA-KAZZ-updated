@@ -2,6 +2,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS } from '../constants/theme';
+import TotalFare from './TotalFare';
 import { useCommutes } from '../context/CommuteContext';
 import { useRoutes } from '../context/RouteContext';
 import { destination, rideRoute } from '../utils/routes';
@@ -34,12 +35,13 @@ export default function CommuteList({ navigation }) {
           </Text>
         );
       })}
+      <TotalFare routes={c.rides.map((ride) => rideRoute(ride, routes))} />
     </TouchableOpacity>
   ));
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: COLORS.bgInput, borderRadius: 14, padding: 16, marginBottom: 12, gap: 4 },
+  card: { backgroundColor: COLORS.bgInput, borderRadius: 14, padding: 16, marginBottom: 12, gap: 6 },
   title: { color: COLORS.white, fontSize: 16, fontWeight: '700' },
   ride: { color: COLORS.textLight, fontSize: 13 },
   empty: { alignItems: 'center', paddingVertical: 48, gap: 10 },

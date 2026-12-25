@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import watchLocation from '../../utils/watchLocation';
 
 // Fine for light, personal use: https://operations.osmfoundation.org/policies/tiles/
 // A busy public site should set EXPO_PUBLIC_MAP_TILE_URL to a tile provider of its own.
@@ -93,23 +94,14 @@ function UserDot() {
   const map = useContext(MapContext);
   useEffect(() => {
     let dot = null;
-    const id = navigator.geolocation?.watchPosition(
-      ({ coords }) => {
-        const at = [coords.latitude, coords.longitude];
-        if (dot) dot.setLatLng(at);
-        else {
-          dot = L.circleMarker(at, {
-            radius: 8, color: '#fff', weight: 3, fillColor: '#2196F3', fillOpacity: 1, interactive: false, className: 'user-dot',
-          }).addTo(map);
-        }
-      },
-      (e) => console.warn('Could not follow location:', e.message),
-      { enableHighAccuracy: true }
-    );
-    return () => {
-      if (id != null) navigator.geolocation.clearWatch(id);
-      dot?.remove();
-    };
+    const hide = () => { dot?.remove(); dot = null; };
+    const stop = watchLocation((position) => {
+      dot ??= L.circleMarker(latLng(position), {
+        radius: 8, color: '#fff', weight: 3, fillColor: '#2196F3', fillOpacity: 1, interactive: false, className: 'user-dot',
+      }).addTo(map);
+      dot.setLatLng(latLng(position));
+    }, hide);
+    return () => { stop(); hide(); };
   }, [map]);
   return null;
 }

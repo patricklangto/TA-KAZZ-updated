@@ -112,3 +112,28 @@ export function rideRoute(ride, routes) {
   const route = routes.find((r) => r.id === ride.routeId);
   return route ? { ...route, dropId: ride.dropId, rideId: ride.id } : null;
 }
+
+// Adds up a commute's fares per commuter type. `routes` are its rides, null for a deleted spot.
+// `missing` counts rides with no known fare, so a total is never shown as complete without them.
+// A ride with different fares by vehicle gives a range.
+export function totalFares(routes) {
+  return COMMUTERS.map((commuter) => {
+    let min = 0;
+    let max = 0;
+    let missing = 0;
+    let partly = false; // a fare is known for one vehicle of a ride but not the other
+    for (const route of routes) {
+      const fares = route ? transportsOf(route).map((t) => fareFor(route, t, commuter)) : [];
+      const known = fares.filter((f) => f != null);
+      if (known.length) {
+        min += Math.min(...known);
+        max += Math.max(...known);
+        if (known.length < fares.length) partly = true;
+      } else missing += 1;
+    }
+    const money = (n) => `₱${Math.round(n * 100) / 100}`;
+    const sum = min === max ? money(min) : `${money(min)} – ${money(max)}`;
+    const text = missing === routes.length ? '?' : `${sum}${missing ? ' + ?' : ''}`;
+    return { commuter, text, missing, partly };
+  });
+}

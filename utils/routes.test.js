@@ -60,4 +60,13 @@ assert.equal(r.nearestFirst([far, near], null)[0].distance, null);
 assert.equal(r.boardingPoint({ ...route, start: null }).name, 'Central Market');
 assert.equal(r.destination(r.rideRoute({ id: 'x', routeId: 'near', dropId: 'BPI Libertad' }, [near])).name, 'BPI Libertad');
 assert.equal(r.rideRoute({ id: 'x', routeId: 'gone', dropId: null }, [near]), null);
+// Totals
+const ride = (fares) => ({ ...route, fares: { end: fares.map(([transport, commuter, amount]) => ({ transport, commuter, amount })) } });
+const a = ride([['Bus', 'Regular', 14], ['Jeep', 'Regular', 12], ['Jeep', 'Student', 11]]);
+const b = ride([['Jeep', 'Regular', 12.1], ['Jeep', 'Student', null]]);
+const totals = (rides) => r.totalFares(rides).map((t) => t.text);
+assert.deepEqual(totals([a, b]), ['₱24.1 – ₱26.1', '₱11 + ?', '?']);
+assert.equal(r.totalFares([a, b])[1].partly, true);
+assert.deepEqual(totals([b, b]), ['₱24.2', '?', '?']);
+assert.deepEqual(totals([b, null]), ['₱12.1 + ?', '?', '?']); // deleted spot
 console.log('routes: ok');

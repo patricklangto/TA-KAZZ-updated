@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import MapView, { Marker } from './Map/maps';
 import { StyleSheet, View, Text, ActivityIndicator, Image, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
-import * as Location from 'expo-location';
+import { Alert } from '../utils/alert';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebaseconfig';
 import LocationBottomSheet from './Map/Locationbottomsheet';
@@ -13,7 +13,7 @@ import DraftList from './Map/DraftList';
 import { WIDE } from '../constants/theme';
 import { useCommutes } from '../context/CommuteContext';
 import { useRoutes } from '../context/RouteContext';
-import { boardingPoint, linePoints } from '../utils/routes';
+import { boardingPoint, linePoints, nearestFirst } from '../utils/routes';
 import useMyLocation from '../utils/useMyLocation';
 import AddToCommute from './AddToCommute';
 import NearbySheet from './Map/NearbySheet';
@@ -39,24 +39,6 @@ function PinMarker({ item, config, onPress }) {
     >
       <View style={{ width: 30, height: 30, borderRadius: 30, backgroundColor: config.bg, alignItems: 'center', justifyContent: 'center' }}>
         <Image source={config.image} style={{ width: 18, height: 20, tintColor: '#fff' }} />
-      </View>
-    </Marker>
-  );
-}
-
-// Custom user location pin
-function UserLocationMarker({ coordinate }) {
-  const [ready, setReady] = useState(false);
-
-  return (
-    <Marker
-      coordinate={coordinate}
-      anchor={{ x: 0.5, y: 0.5 }}
-      tracksViewChanges={!ready}
-    >
-      <View style={userPinStyles.wrapper} onLayout={() => setReady(true)}>
-        <View style={userPinStyles.pulse} />
-        <View style={userPinStyles.dot} />
       </View>
     </Marker>
   );
@@ -97,8 +79,6 @@ export default function AppMap({ navigation }) {
   const [locations, setLocations]               = useState([]);
   const [loading, setLoading]                   = useState(true);
   const [selectedLocation, setSelectedLocation] = useState(null);
-  const [userLocation, setUserLocation]         = useState(null);
-  const [locating, setLocating]                 = useState(false);
   const [activeFilter, setActiveFilter]         = useState(null);   // null = show all
   const [listSheetOpen, setListSheetOpen]       = useState(false);
   const mapRef = useRef(null);
@@ -108,7 +88,10 @@ export default function AppMap({ navigation }) {
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [nearbyOpen, setNearbyOpen] = useState(true); // the list opens with the app
   const [adding, setAdding] = useState(null); // the spot being added to a commute
-  const here = useMyLocation();
+  const { here, status: locationStatus, retry: retryLocation } = useMyLocation();
+  const found = !!here;
+  const locating = locationStatus === 'finding';
+  const goToMe = useRef(false); // the locate button was tapped before the position was known
   const { quick } = useCommutes();
   const openQuick = () => navigation.navigate('Commute', { commuteId: quick.id });
   const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
@@ -139,13 +122,19 @@ export default function AppMap({ navigation }) {
     }
   };
 
-  // Show every spot when they load and after one is added or deleted
+  // Open the map where the user is, with their nearest spot if it's close by. Without a location,
+  // show their spots. After a spot is added, show that one too.
   useEffect(() => {
     if (mode !== 'commute' || selectedRoute) return;
-    showPoints(routes.map(boardingPoint), wide
+    const added = routes.find((r) => Date.now() - Date.parse(r.createdAt) < 10000);
+    const near = here && nearestFirst(routes, here)[0];
+    const points = here
+      ? [here, ...(near?.distance < 5 ? [boardingPoint(near.route)] : []), ...(added ? [boardingPoint(added)] : [])]
+      : routes.map(boardingPoint);
+    showPoints(points, wide
       ? { top: 130, right: 60, bottom: 160, left: (nearbyOpen ? PANEL_WIDTH : 0) + 60 }
       : { top: 130, right: 60, bottom: nearbyOpen ? mapHeight.current * 0.44 + 20 : 190, left: 60 });
-  }, [mode, routes.length]);
+  }, [mode, routes.length, found]);
 
   // Show the whole selected line beside or above the details sheet
   useEffect(() => {
@@ -210,32 +199,30 @@ export default function AppMap({ navigation }) {
     fetchLocations();
   }, []);
 
-  const handleLocateMe = async () => {
-    try {
-      setLocating(true);
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        console.warn('Location permission denied');
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
-      const coord = {
-        latitude:  pos.coords.latitude,
-        longitude: pos.coords.longitude,
-      };
-      setUserLocation(coord);
-      mapRef.current?.animateToRegion(
-        { ...coord, latitudeDelta: 0.05, longitudeDelta: 0.05 },
-        600
-      );
-    } catch (err) {
-      console.error('Error getting location:', err);
-    } finally {
-      setLocating(false);
-    }
+  const showMe = () => mapRef.current?.animateToRegion(
+    { latitude: here.latitude, longitude: here.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 600
+  );
+
+  const handleLocateMe = () => {
+    if (here) { showMe(); return; }
+    goToMe.current = true;
+    retryLocation();
   };
+
+  useEffect(() => {
+    if (!goToMe.current || locating) return;
+    goToMe.current = false;
+    if (here) showMe();
+    else Alert.alert('Location is off', 'Allow location for this app in your browser or phone settings, then try again.');
+  }, [locationStatus]);
+
+  // What the user should know about the map right now
+  const notices = [
+    routesError ? 'Your spots could not be loaded.' : routes.length === 0 && 'No spots yet. Add the first place you ride from.',
+    locating && 'Finding your location… Tap Allow if you are asked.',
+    locationStatus === 'off' && `Location is off, so the map shows ${routes.length ? 'your spots' : 'Bacolod'}, not where you are.`,
+    here?.accuracy > 500 && `Your blue dot is an estimate and may be off by ${(here.accuracy / 1000).toFixed(1)} km.`,
+  ].filter(Boolean);
 
   // Called when user taps "View Location" in the list sheet
   const handleViewLocation = (item) => {
@@ -288,7 +275,7 @@ export default function AppMap({ navigation }) {
         zoomEnabled={true}
         zoomTapEnabled={true}
         zoomControlEnabled={true}
-        showsUserLocation={true}
+        showsUserLocation={found}
         initialRegion={BACOLOD}
         showsUserLocationButton={false} 
   showsMyLocationButton={false}
@@ -315,8 +302,6 @@ export default function AppMap({ navigation }) {
             />
           );
         })}
-
-        {userLocation && <UserLocationMarker coordinate={userLocation} />}
       </MapView>
 
       {/* Commute | Hiking */}
@@ -338,11 +323,9 @@ export default function AppMap({ navigation }) {
       {mode === 'hiking' && <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />}
       {mode === 'hiking' && loading && <ActivityIndicator style={styles.loading} size="large" color="#0A2416" />}
 
-      {mode === 'commute' && (routesError || routes.length === 0) && (
-        <View style={styles.notice} pointerEvents="none">
-          <Text style={styles.noticeText}>
-            {routesError ? 'Your spots could not be loaded.' : 'No spots yet. Add the first place you ride from.'}
-          </Text>
+      {mode === 'commute' && !selectedRoute && notices.length > 0 && (
+        <View style={[styles.notice, wide && panelOpen && styles.noticeBesidePanel]} pointerEvents="none">
+          {notices.map((text) => <Text key={text} style={styles.noticeText}>{text}</Text>)}
         </View>
       )}
 
@@ -350,6 +333,7 @@ export default function AppMap({ navigation }) {
       <TouchableOpacity
         style={[styles.locateBtn, locating && styles.locateBtnDisabled]}
         onPress={handleLocateMe}
+        accessibilityLabel="Show where I am"
         activeOpacity={0.8}
         disabled={locating}
       >
@@ -450,37 +434,6 @@ export default function AppMap({ navigation }) {
   );
 }
 
-const userPinStyles = StyleSheet.create({
-  wrapper: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pulse: {
-    position: 'absolute',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(33, 150, 243, 0.2)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(33, 150, 243, 0.4)',
-  },
-  dot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#2196F3',
-    borderWidth: 3,
-    borderColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 3,
-    elevation: 4,
-  },
-});
-
 const filterStyles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
@@ -538,6 +491,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 80, alignSelf: 'center', maxWidth: '85%',
     backgroundColor: '#0A2416', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,
   },
+  noticeBesidePanel: { alignSelf: 'auto', right: 16, maxWidth: 340 },
   noticeText: { color: '#fff', fontSize: 13, textAlign: 'center' },
   bottomBar: { position: 'absolute', bottom: 24, left: 0, right: 0, alignItems: 'center', gap: 10 },
   bottomRow: { flexDirection: 'row', gap: 8 },

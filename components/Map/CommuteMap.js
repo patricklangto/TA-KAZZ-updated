@@ -9,7 +9,7 @@ import { linePoints } from '../../utils/routes';
 // Every ride of a commute, with the user's position updating live.
 export default function CommuteMap({ rides }) {
   const mapRef = useRef(null);
-  const here = useMyLocation();
+  const { here } = useMyLocation();
   const points = rides.flatMap(linePoints).map(({ latitude, longitude }) => ({ latitude, longitude }));
 
   const show = () => {
