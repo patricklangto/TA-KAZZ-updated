@@ -34,7 +34,7 @@ export default function RoutePickerMap({ route, onPick }) {
       showsUserLocation
       onPress={(e) => onPick(e.nativeEvent.coordinate)}
     >
-      <RouteOverlay route={route} showStops />
+      <RouteOverlay route={route} open />
     </MapView>
   );
 }

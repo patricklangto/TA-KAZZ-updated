@@ -13,6 +13,7 @@ import Profile from '../screens/Profile';
 import Edit from '../screens/EditProfileScreen';
 import Planner from '../screens/Tabbar/Planner';
 import Save from '../screens/Tabbar/Save';
+import Commute from '../screens/CommuteScreen';
 import RouteForm from '../screens/RouteFormScreen';
 const Stack = createStackNavigator();
 
@@ -40,6 +41,7 @@ function AppStack() {
       <Stack.Screen name="Edit" component={Edit}/>
       <Stack.Screen name='Plan' component={Planner}/>
       <Stack.Screen name='Save' component={Save}/>
+      <Stack.Screen name='Commute' component={Commute}/>
       <Stack.Screen name='RouteForm' component={RouteForm}/>
     </Stack.Navigator>
   );

@@ -61,7 +61,12 @@ function SmallBtn({ text, label, onPress }) {
 export default function RouteFormScreen({ navigation, route: { params } }) {
   const { routes, saveRoute, drafts, saveDraft, deleteDraft } = useRoutes();
   const [draft] = useState(() => drafts.find((d) => d.id === params?.draftId));
-  const [route, setRoute] = useState(() => draft?.route ?? routes.find((r) => r.id === params?.routeId) ?? EMPTY);
+  const [route, setRoute] = useState(() => {
+    if (draft) return draft.route;
+    const saved = routes.find((r) => r.id === params?.routeId) ?? EMPTY;
+    // Opened from a commute: edit the fares to that ride's drop-off
+    return params?.dropId === undefined ? saved : { ...saved, dropId: params.dropId };
+  });
   const [fares, setFares] = useState(() => draft?.fares ?? initialFares(route));
   const [target, setTarget] = useState(null); // 'start', 'end' or a passing spot id: what a map tap places
   const [newLabel, setNewLabel] = useState(draft?.newLabel ?? null); // [from, to] while creating a label
@@ -187,7 +192,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
 
       <View style={[{ flex: 1 }, wide && { flexDirection: 'row-reverse' }]}>
       <View style={wide ? styles.mapWide : styles.map}>
-        <RoutePickerMap route={route} onPick={pick} />
+        <RoutePickerMap route={{ ...route, dropId: null }} onPick={pick} />
         {target && (
           <View style={styles.banner} pointerEvents="none">
             <Text style={styles.bannerText}>Tap the map to place {targetName}</Text>

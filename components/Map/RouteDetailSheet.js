@@ -2,16 +2,17 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Alert } from '../../utils/alert';
+import FareTable from '../FareTable';
 import { useRoutes } from '../../context/RouteContext';
 import { COLORS, WIDE } from '../../constants/theme';
-import { COMMUTERS, destination, fareFor, priceRange, saveProblem, transportsOf } from '../../utils/routes';
+import { destination, priceRange, saveProblem, transportsOf } from '../../utils/routes';
 
 export const PANEL_WIDTH = 380;
 
 // Covers the lower part of the map only, so the start-to-end line stays visible above it. On wide
 // windows it is a panel on the left.
-export default function RouteDetailSheet({ route, onClose, onEdit }) {
-  const { setDrop, deleteRoute, getPhoto } = useRoutes();
+export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
+  const { deleteRoute, getPhoto } = useRoutes();
   const wide = useWindowDimensions().width >= WIDE;
   const [photo, setPhoto] = useState(null);
   const [fullPhoto, setFullPhoto] = useState(false);
@@ -39,7 +40,6 @@ export default function RouteDetailSheet({ route, onClose, onEdit }) {
 
   const end = destination(route);
   const transports = transportsOf(route);
-  const stops = [...route.passing, ...(route.end ? [{ ...route.end, id: null }] : [])];
 
   return (
     <View style={[styles.sheet, wide && styles.panel]}>
@@ -65,48 +65,24 @@ export default function RouteDetailSheet({ route, onClose, onEdit }) {
         )}
 
         <Text style={styles.heading}>Fare{end ? ` to ${end.name}` : ''}</Text>
-        <View style={styles.tableRow}>
-          <Text style={[styles.cell, styles.cellHead]} />
-          {transports.map((t) => <Text key={t} style={[styles.cell, styles.cellHead]}>{t}</Text>)}
-        </View>
-        {COMMUTERS.map((c) => (
-          <View key={c} style={styles.tableRow}>
-            <Text style={[styles.cell, styles.cellHead]}>{c}</Text>
-            {transports.map((t) => {
-              const fare = fareFor(route, t, c);
-              return <Text key={t} style={styles.cell}>{fare == null ? '?' : `₱${fare}`}</Text>;
-            })}
-          </View>
-        ))}
+        <FareTable route={route} />
 
         {route.passing.length > 0 && (
           <>
             <Text style={styles.heading}>Passing spots</Text>
-            <Text style={styles.hint}>Tap a name to get off there.</Text>
-            {stops.map((p) => {
-              const chosen = (end?.id ?? null) === p.id;
-              return (
-                <TouchableOpacity
-                  key={p.id ?? 'end'}
-                  style={[styles.stop, chosen && styles.stopChosen]}
-                  onPress={() => setDrop(route.id, chosen ? null : p.id).catch(failed('End not changed'))}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: chosen }}
-                >
-                  <Text style={styles.stopText}>{p.name}</Text>
-                  {chosen && <Text style={styles.stopTag}>End</Text>}
-                </TouchableOpacity>
-              );
-            })}
+            {route.passing.map((p) => <Text key={p.id} style={styles.stop}>{p.name}</Text>)}
           </>
         )}
 
+        <TouchableOpacity style={styles.add} onPress={onAdd} accessibilityRole="button">
+          <Text style={styles.editText}>+ Add to a commute</Text>
+        </TouchableOpacity>
         <View style={styles.actions}>
           <TouchableOpacity style={styles.delete} onPress={confirmDelete}>
             <Text style={styles.deleteText}>Delete</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.edit} onPress={onEdit}>
-            <Text style={styles.editText}>Edit spot and fares</Text>
+            <Text style={styles.editOnlyText}>Edit spot and fares</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -133,20 +109,15 @@ const styles = StyleSheet.create({
   closeText: { color: COLORS.textLight, fontSize: 17 },
   body: { padding: 18, paddingTop: 8, paddingBottom: 28, gap: 6 },
   text: { color: COLORS.white, fontSize: 14 },
-  hint: { color: COLORS.textMuted, fontSize: 12 },
   photo: { width: '100%', height: 130, borderRadius: 12, marginTop: 6 },
   heading: { color: COLORS.white, fontSize: 15, fontWeight: '700', marginTop: 14 },
-  tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: COLORS.bgInput },
-  cell: { flex: 1, color: COLORS.white, fontSize: 14, paddingVertical: 8 },
-  cellHead: { color: COLORS.textLight, fontWeight: '600' },
-  stop: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: COLORS.bgInput },
-  stopChosen: { borderWidth: 1, borderColor: COLORS.accent },
-  stopText: { flex: 1, color: COLORS.white, fontSize: 14 },
-  stopTag: { color: COLORS.accent, fontSize: 12, fontWeight: '700' },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  stop: { color: COLORS.white, fontSize: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.bgInput },
+  add: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: COLORS.accent, marginTop: 18 },
+  actions: { flexDirection: 'row', gap: 10 },
   delete: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 18 },
   deleteText: { color: '#ff8a7a', fontSize: 14, fontWeight: '600' },
-  edit: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: COLORS.accent },
+  edit: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: COLORS.accent },
+  editOnlyText: { color: COLORS.accent, fontSize: 14, fontWeight: '700' },
   editText: { color: COLORS.black, fontSize: 14, fontWeight: '700' },
   full: { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)' },
 });

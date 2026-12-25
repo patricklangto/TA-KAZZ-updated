@@ -7,6 +7,7 @@ import {
 import { Alert } from '../../utils/alert';
 import { CONTENT } from '../../constants/theme';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import CommuteList from '../../components/CommuteList';
 import { usePlanner } from '../../context/PlannerContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 const DARK    = '#0a1f14';
@@ -403,8 +404,10 @@ function TripCard({ trip }) {
 }
 
 // ── Main screen ───────────────────────────────────────────────────────
-export default function Planner({ navigation }) {
+export default function Planner({ navigation, route: { params } }) {
   const { upcomingTrips, completedTrips } = usePlanner();
+  // A hiking trip was just planned from the map: open that section
+  const [section, setSection] = useState(params?.tripId ? 'hiking' : 'commute');
 
   return (
     <SafeAreaView style={s.safeArea}>
@@ -415,12 +418,27 @@ export default function Planner({ navigation }) {
           <Text style={s.backArrow}>←</Text>
           <Text style={s.backLabel}>Back</Text>
         </TouchableOpacity>
-        <Text style={s.topBarTitle}>Trip Planner</Text>
+        <Text style={s.topBarTitle}>Planner</Text>
         <View style={{ width: 56 }} />
       </View>
 
       <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={s.sections}>
+          {[['commute', '🚌 Commute'], ['hiking', '🥾 Hiking']].map(([key, label]) => (
+            <TouchableOpacity
+              key={key}
+              style={[s.sectionBtn, section === key && s.sectionBtnActive]}
+              onPress={() => setSection(key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: section === key }}
+            >
+              <Text style={[s.sectionBtnText, section === key && { color: DARK }]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
+        {section === 'commute' ? <CommuteList navigation={navigation} /> : (
+        <>
         <Text style={s.sectionTitle}>Upcoming ({upcomingTrips.length})</Text>
 
         {upcomingTrips.length === 0 ? (
@@ -462,6 +480,9 @@ export default function Planner({ navigation }) {
           </>
         )}
 
+        </>
+        )}
+
         <View style={{ height: 40 }} />
       </ScrollView>
     </SafeAreaView>
@@ -483,6 +504,10 @@ const s = StyleSheet.create({
 
   scroll:        { flex: 1, backgroundColor: DARK },
   scrollContent: { ...CONTENT, paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 },
+  sections:         { flexDirection: 'row', alignSelf: 'center', marginVertical: 14, padding: 4, borderRadius: 24, backgroundColor: DARK2 },
+  sectionBtn:       { minHeight: 40, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 20 },
+  sectionBtnActive: { backgroundColor: ACCENT },
+  sectionBtnText:   { color: GREENLT, fontSize: 14, fontWeight: '600' },
   sectionTitle:  {
     color: 'rgba(255,255,255,0.35)', fontSize: 11, fontWeight: '700',
     letterSpacing: 1.2, textTransform: 'uppercase',

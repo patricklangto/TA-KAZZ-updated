@@ -3,7 +3,8 @@
 // Route shape:
 // { id, title, label, start, end, passing: [stop], dropId, fares: { [stopId]: [{ transport, commuter, amount }] } }
 // start / end / stop = { name, latitude, longitude }, passing stops also have an id.
-// dropId = the passing spot picked as the end, null = the real end. Fares are kept per end.
+// dropId = the passing spot where a commute's ride gets off, null = the real end. A saved spot never
+// has one. Fares are kept per drop-off.
 export const TRANSPORTS = ['Jeep', 'Bus'];
 export const COMMUTERS = ['Regular', 'Student', 'PWD'];
 export const END = 'end';
@@ -85,3 +86,29 @@ export function validateRoute(route) {
 export const saveProblem = (error) => (error?.code === 'permission-denied'
   ? 'The database did not allow this. Its access rules may need updating.'
   : 'Check your connection and try again.');
+
+// Where the user waits: the start, or the end when only that is pinned.
+export const boardingPoint = (route) => (hasPin(route.start) ? route.start : route.end);
+
+// Straight-line distance in km (haversine).
+export function distanceKm(a, b) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2
+    + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+export const formatDistance = (km) => (km < 1 ? `${Math.round(km * 100) * 10} m away` : `${km.toFixed(1)} km away`);
+
+// [{ route, distance }], nearest to `from` first. Without `from` the distance is null.
+export function nearestFirst(routes, from) {
+  return routes
+    .map((route) => ({ route, distance: hasPin(from) ? distanceKm(from, boardingPoint(route)) : null }))
+    .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
+}
+
+// The spot of a commute's ride, ending at that ride's own drop-off. Null when the spot was deleted.
+export function rideRoute(ride, routes) {
+  const route = routes.find((r) => r.id === ride.routeId);
+  return route ? { ...route, dropId: ride.dropId, rideId: ride.id } : null;
+}

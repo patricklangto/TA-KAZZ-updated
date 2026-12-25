@@ -5,6 +5,7 @@ import AppNavigator from './navigation/AppNavigator';
 import { AuthProvider } from './context/AuthContext';
 import { SaveProvider } from './context/SaveContext';
 import { PlannerProvider } from './context/PlannerContext';
+import { CommuteProvider } from './context/CommuteContext';
 import { RouteProvider } from './context/RouteContext';
 import { VisitedProvider } from './context/VisitedContext';
 export default function App() {
@@ -14,9 +15,11 @@ export default function App() {
         <PlannerProvider>
         <VisitedProvider>
             <RouteProvider>
+            <CommuteProvider>
             <NavigationContainer>
             <AppNavigator />
             </NavigationContainer>
+            </CommuteProvider>
             </RouteProvider>
         </VisitedProvider>
         </PlannerProvider>

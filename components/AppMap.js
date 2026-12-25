@@ -11,8 +11,12 @@ import RouteOverlay, { BACOLOD } from './Map/RouteOverlay';
 import RouteDetailSheet, { PANEL_WIDTH } from './Map/RouteDetailSheet';
 import DraftList from './Map/DraftList';
 import { WIDE } from '../constants/theme';
+import { useCommutes } from '../context/CommuteContext';
 import { useRoutes } from '../context/RouteContext';
-import { linePoints } from '../utils/routes';
+import { boardingPoint, linePoints } from '../utils/routes';
+import useMyLocation from '../utils/useMyLocation';
+import AddToCommute from './AddToCommute';
+import NearbySheet from './Map/NearbySheet';
 
 const TYPE_CONFIG = {
   mountain: { bg: '#4CAF82', image: require('../assets/custommarkerimage/mountain.png'), label: 'Mountain', emoji: '🏔️' },
@@ -102,9 +106,16 @@ export default function AppMap({ navigation }) {
   const wide = useWindowDimensions().width >= WIDE;
   const { routes, routesError, drafts } = useRoutes();
   const [draftsOpen, setDraftsOpen] = useState(false);
+  const [nearbyOpen, setNearbyOpen] = useState(true); // the list opens with the app
+  const [adding, setAdding] = useState(null); // the spot being added to a commute
+  const here = useMyLocation();
+  const { quick } = useCommutes();
+  const openQuick = () => navigation.navigate('Commute', { commuteId: quick.id });
   const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? null;
+  const showNearby = mode === 'commute' && nearbyOpen && !selectedRoute && routes.length > 0;
+  const panelOpen = !!selectedRoute || showNearby;
 
   const switchMode = (next) => {
     setMode(next);
@@ -116,10 +127,10 @@ export default function AppMap({ navigation }) {
 
   const showPoints = (points, edgePadding) => {
     if (points.length === 1) {
-      // Fitting a single point would zoom all the way in. Centre a little south of the pin so the
-      // details sheet doesn't hide it.
+      // Fitting a single point would zoom all the way in. Centre a little south of the pin, or
+      // west on wide windows, so the sheet or panel doesn't hide it.
       mapRef.current?.animateToRegion(
-        { latitude: points[0].latitude - 0.004, longitude: points[0].longitude, latitudeDelta: 0.015, longitudeDelta: 0.015 }, 600
+        { latitude: points[0].latitude - 0.004, longitude: points[0].longitude - (wide ? 0.004 : 0), latitudeDelta: 0.015, longitudeDelta: 0.015 }, 600
       );
     } else if (points.length) {
       mapRef.current?.fitToCoordinates(
@@ -131,7 +142,9 @@ export default function AppMap({ navigation }) {
   // Show every spot when they load and after one is added or deleted
   useEffect(() => {
     if (mode !== 'commute' || selectedRoute) return;
-    showPoints(routes.flatMap(linePoints), { top: 130, right: 60, bottom: 160, left: 60 });
+    showPoints(routes.map(boardingPoint), wide
+      ? { top: 130, right: 60, bottom: 160, left: (nearbyOpen ? PANEL_WIDTH : 0) + 60 }
+      : { top: 130, right: 60, bottom: nearbyOpen ? mapHeight.current * 0.44 + 20 : 190, left: 60 });
   }, [mode, routes.length]);
 
   // Show the whole selected line beside or above the details sheet
@@ -284,7 +297,7 @@ export default function AppMap({ navigation }) {
           <RouteOverlay
             key={r.id}
             route={r}
-            showStops={r.id === selectedRouteId}
+            open={r.id === selectedRouteId}
             onPress={() => setSelectedRouteId(r.id)}
           />
         ))}
@@ -307,7 +320,7 @@ export default function AppMap({ navigation }) {
       </MapView>
 
       {/* Commute | Hiking */}
-      <View style={[styles.modeBar, wide && selectedRoute && styles.modeBarBesidePanel]}>
+      <View style={[styles.modeBar, wide && panelOpen && styles.modeBarBesidePanel]}>
         {[['commute', '🚌 Commute'], ['hiking', '🥾 Hiking']].map(([key, label]) => (
           <TouchableOpacity
             key={key}
@@ -353,10 +366,31 @@ export default function AppMap({ navigation }) {
         )}
       </TouchableOpacity>
 
-      {mode === 'commute' && !selectedRoute && drafts.length > 0 && (
-        <TouchableOpacity style={styles.draftsBtn} onPress={() => setDraftsOpen(true)} accessibilityRole="button">
-          <Text style={styles.draftsText}>Drafts ({drafts.length})</Text>
-        </TouchableOpacity>
+      {mode === 'commute' && !selectedRoute && (wide || !showNearby) && (
+        <View style={[styles.bottomBar, wide && showNearby && { left: PANEL_WIDTH }]} pointerEvents="box-none">
+          <View style={styles.bottomRow} pointerEvents="box-none">
+            {routes.length > 0 && !showNearby && (
+              <TouchableOpacity style={styles.smallBtn} onPress={() => setNearbyOpen(true)} accessibilityRole="button">
+                <Text style={styles.smallBtnText}>Near you</Text>
+              </TouchableOpacity>
+            )}
+            {quick && !showNearby && (
+              <TouchableOpacity style={styles.smallBtn} onPress={openQuick} accessibilityRole="button">
+                <Text style={styles.smallBtnText}>Quick commute</Text>
+              </TouchableOpacity>
+            )}
+            {drafts.length > 0 && (
+              <TouchableOpacity style={styles.smallBtn} onPress={() => setDraftsOpen(true)} accessibilityRole="button">
+                <Text style={styles.smallBtnText}>Drafts ({drafts.length})</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          {!showNearby && (
+            <TouchableOpacity style={styles.addSpotBtn} onPress={() => navigation.navigate('RouteForm')} accessibilityRole="button">
+              <Text style={styles.addSpotText}>+ Add a spot</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       )}
       <DraftList
         visible={draftsOpen}
@@ -364,10 +398,19 @@ export default function AppMap({ navigation }) {
         onOpen={(draftId) => { setDraftsOpen(false); navigation.navigate('RouteForm', { draftId }); }}
       />
 
-      {mode === 'commute' && !selectedRoute && (
-        <TouchableOpacity style={styles.addSpotBtn} onPress={() => navigation.navigate('RouteForm')}>
-          <Text style={styles.addSpotText}>+ Add a spot</Text>
-        </TouchableOpacity>
+      {showNearby && (
+        <NearbySheet
+          routes={routes}
+          here={here}
+          onClose={() => setNearbyOpen(false)}
+          onOpen={(r) => setSelectedRouteId(r.id)}
+          onAdd={setAdding}
+          onNewSpot={() => navigation.navigate('RouteForm')}
+          quick={quick}
+          onQuick={openQuick}
+          draftCount={drafts.length}
+          onDrafts={() => setDraftsOpen(true)}
+        />
       )}
 
       {/* List bottom sheet — shown when a filter is active */}
@@ -392,6 +435,15 @@ export default function AppMap({ navigation }) {
           route={selectedRoute}
           onClose={() => setSelectedRouteId(null)}
           onEdit={() => navigation.navigate('RouteForm', { routeId: selectedRoute.id })}
+          onAdd={() => setAdding(selectedRoute)}
+        />
+      )}
+
+      {adding && (
+        <AddToCommute
+          route={adding}
+          onClose={() => setAdding(null)}
+          onAdded={(commuteId) => { setAdding(null); navigation.navigate('Commute', { commuteId }); }}
         />
       )}
     </View>
@@ -487,15 +539,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#0A2416', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,
   },
   noticeText: { color: '#fff', fontSize: 13, textAlign: 'center' },
+  bottomBar: { position: 'absolute', bottom: 24, left: 0, right: 0, alignItems: 'center', gap: 10 },
+  bottomRow: { flexDirection: 'row', gap: 8 },
+  smallBtn: { minHeight: 44, justifyContent: 'center', backgroundColor: '#0A2416', borderRadius: 22, paddingHorizontal: 18, elevation: 5 },
+  smallBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   addSpotBtn: {
-    position: 'absolute', bottom: 24, alignSelf: 'center', minHeight: 48, justifyContent: 'center',
-    backgroundColor: '#f0a500', borderRadius: 24, paddingHorizontal: 24, elevation: 5,
+    minHeight: 48, justifyContent: 'center', backgroundColor: '#f0a500', borderRadius: 24, paddingHorizontal: 24, elevation: 5,
   },
-  draftsBtn: {
-    position: 'absolute', bottom: 82, alignSelf: 'center', minHeight: 44, justifyContent: 'center',
-    backgroundColor: '#0A2416', borderRadius: 22, paddingHorizontal: 20, elevation: 5,
-  },
-  draftsText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   addSpotText: { color: '#000', fontSize: 15, fontWeight: '700' },
 
   locateBtn: {

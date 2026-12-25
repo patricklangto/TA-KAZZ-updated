@@ -49,4 +49,15 @@ assert.match(r.validateRoute({ ...route, fares: { end: [route.fares.end[0], rout
 assert.equal(r.makeLabel(' Mansilingan ', 'Central  Market'), 'Mansilingan - Central Market');
 assert.equal(r.makeLabel('Mansilingan', ' '), '');
 assert.equal(r.matchLabel('mansilingan - central market', [route.label]), route.label);
+// Nearby spots and rides
+const near = { ...route, id: 'near', start: { name: 'n', latitude: 10.67, longitude: 122.95 } };
+const far = { ...route, id: 'far', start: { name: 'f', latitude: 10.77, longitude: 122.95 } };
+const here = { latitude: 10.671, longitude: 122.95 };
+assert.deepEqual(r.nearestFirst([far, near], here).map((x) => x.route.id), ['near', 'far']);
+assert.equal(r.formatDistance(r.distanceKm(here, near.start)), '110 m away');
+assert.equal(r.formatDistance(r.distanceKm(here, far.start)), '11.0 km away');
+assert.equal(r.nearestFirst([far, near], null)[0].distance, null);
+assert.equal(r.boardingPoint({ ...route, start: null }).name, 'Central Market');
+assert.equal(r.destination(r.rideRoute({ id: 'x', routeId: 'near', dropId: 'BPI Libertad' }, [near])).name, 'BPI Libertad');
+assert.equal(r.rideRoute({ id: 'x', routeId: 'gone', dropId: null }, [near]), null);
 console.log('routes: ok');

@@ -2,8 +2,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from '../config/firebaseconfig';
-import { collection, doc, getDoc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
+import useSynced from './useSynced';
 
 const RouteContext = createContext(null);
 
@@ -12,23 +13,15 @@ const RouteContext = createContext(null);
 // in Firestore because Firebase Storage needs the paid plan.
 export function RouteProvider({ children }) {
   const { user } = useAuth();
-  const [routes, setRoutes] = useState([]);
-  const [routesError, setRoutesError] = useState(false);
   const [drafts, setDrafts] = useState([]);
 
-  useEffect(() => {
-    setRoutes([]);
-    setRoutesError(false);
-    if (!user) return;
-    return onSnapshot(
-      collection(db, 'users', user.uid, 'routes'),
-      (snapshot) => setRoutes(snapshot.docs.map((d) => ({ ...d.data(), id: d.id }))),
-      (error) => {
-        console.error('RouteContext: Firestore listener error:', error);
-        setRoutesError(true);
-      }
-    );
-  }, [user]);
+  // dropId: only a commute's ride has its own drop-off. Spots saved by an earlier version may hold one.
+  const { data: routes, error: routesError } = useSynced(
+    'routes',
+    (uid) => collection(db, 'users', uid, 'routes'),
+    (snapshot) => snapshot.docs.map((d) => ({ ...d.data(), id: d.id, dropId: null })),
+    []
+  );
 
   // Drafts of unfinished spots stay on this phone or browser, one entry each, so they work offline
   // and need no database rules: { id, route, fares, newLabel, photo, savedAt }.
@@ -69,6 +62,7 @@ export function RouteProvider({ children }) {
     const routeId = id ?? doc(collection(db, 'users', user.uid, 'routes')).id;
     batch.set(routeRef(routeId), {
       ...route,
+      dropId: null,
       photoAt: newPhoto ? now : route.photoAt ?? null,
       createdAt: route.createdAt ?? now,
       updatedAt: now,
@@ -76,8 +70,6 @@ export function RouteProvider({ children }) {
     if (newPhoto) batch.set(photoRef(routeId), { data: newPhoto });
     await batch.commit();
   };
-
-  const setDrop = (id, dropId) => updateDoc(routeRef(id), { dropId });
 
   const deleteRoute = async (id) => {
     const batch = writeBatch(db);
@@ -90,7 +82,7 @@ export function RouteProvider({ children }) {
 
   return (
     <RouteContext.Provider value={{
-      routes, routesError, saveRoute, setDrop, deleteRoute, getPhoto, drafts, saveDraft, deleteDraft,
+      routes, routesError, saveRoute, deleteRoute, getPhoto, drafts, saveDraft, deleteDraft,
     }}>
       {children}
     </RouteContext.Provider>

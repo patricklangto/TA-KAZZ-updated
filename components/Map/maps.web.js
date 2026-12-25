@@ -27,7 +27,7 @@ function useLatest(value) {
   return ref;
 }
 
-export default React.forwardRef(function MapView({ style, initialRegion, onPress, children }, ref) {
+export default React.forwardRef(function MapView({ style, initialRegion, onPress, showsUserLocation, children }, ref) {
   const box = useRef(null);
   const mapRef = useRef(null);
   const pending = useRef(null);
@@ -78,13 +78,44 @@ export default React.forwardRef(function MapView({ style, initialRegion, onPress
 
   return (
     <View ref={box} style={style}>
-      {map && <MapContext.Provider value={map}>{children}</MapContext.Provider>}
+      {map && (
+        <MapContext.Provider value={map}>
+          {children}
+          {showsUserLocation && <UserDot />}
+        </MapContext.Provider>
+      )}
     </View>
   );
 });
 
+// The user's position, following them as they move.
+function UserDot() {
+  const map = useContext(MapContext);
+  useEffect(() => {
+    let dot = null;
+    const id = navigator.geolocation?.watchPosition(
+      ({ coords }) => {
+        const at = [coords.latitude, coords.longitude];
+        if (dot) dot.setLatLng(at);
+        else {
+          dot = L.circleMarker(at, {
+            radius: 8, color: '#fff', weight: 3, fillColor: '#2196F3', fillOpacity: 1, interactive: false, className: 'user-dot',
+          }).addTo(map);
+        }
+      },
+      (e) => console.warn('Could not follow location:', e.message),
+      { enableHighAccuracy: true }
+    );
+    return () => {
+      if (id != null) navigator.geolocation.clearWatch(id);
+      dot?.remove();
+    };
+  }, [map]);
+  return null;
+}
+
 // Uses the children as the marker, or a coloured pin when there are none.
-export function Marker({ coordinate, pinColor = 'red', title, onPress, anchor = { x: 0.5, y: 1 }, children }) {
+export function Marker({ coordinate, pinColor = 'red', title, accessibilityLabel, onPress, anchor = { x: 0.5, y: 1 }, children }) {
   const map = useContext(MapContext);
   const [marker, setMarker] = useState(null);
   const press = useLatest(onPress);
@@ -97,11 +128,12 @@ export function Marker({ coordinate, pinColor = 'red', title, onPress, anchor = 
       keyboard: pressable,
       title: title ?? '',
     }).addTo(map);
-    if (title) m.getElement().setAttribute('aria-label', title);
+    const label = accessibilityLabel ?? title;
+    if (label) m.getElement().setAttribute('aria-label', label);
     m.on('click', () => press.current?.());
     setMarker(m);
     return () => { m.remove(); };
-  }, [map, pressable, title]);
+  }, [map, pressable, title, accessibilityLabel]);
 
   useEffect(() => { marker?.setLatLng(latLng(coordinate)); }, [marker, coordinate.latitude, coordinate.longitude]);
 
