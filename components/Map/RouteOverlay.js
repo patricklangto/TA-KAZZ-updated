@@ -18,12 +18,15 @@ export const PlacePin = ({ place, onPress }) => (
 export default function RouteOverlay({ route, walk, onPress }) {
   const line = linePoints(route).map(coord);
   const end = destination(route);
+  const before = (route.before ?? []).filter(hasPin); // only in the form, a ride begins where the user boards
   const pin = (p, color, key) => (
     <Marker key={key} coordinate={coord(p)} pinColor={color} title={p.name} onPress={onPress} />
   );
   return (
     <>
       {line.length > 1 && <Polyline coordinates={line} strokeColor={walk ? WALK_COLOR : '#f0a500'} strokeWidth={5} lineDashPattern={walk ? [4, 10] : undefined} />}
+      {before.length > 0 && <Polyline coordinates={[...before, route.start].filter(hasPin).map(coord)} strokeColor="#f0a500" strokeWidth={5} />}
+      {before.map((p) => pin(p, 'orange', p.id))}
       {hasPin(route.start) && pin(route.start, 'green', 'start')}
       {route.passing.filter((p) => hasPin(p) && p !== end && (!walk || p.name)).map((p) => pin(p, 'orange', p.id))}
       {hasPin(end) && pin(end, 'red', `end-${end.id ?? ''}`)}

@@ -1,5 +1,5 @@
 // screens/RouteFormScreen.js
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Image, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View,
   useWindowDimensions,
@@ -11,18 +11,26 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import Icon from '../components/Icon';
 import Dropdown from '../components/Dropdown';
 import { SmallBtn, StopRow, formStyles as styles } from '../components/FormParts';
+import StopSuggestions from '../components/StopSuggestions';
 import RoutePickerMap from '../components/Map/RoutePickerMap';
 import { useRoutes } from '../context/RouteContext';
 import { COLORS, WIDE } from '../constants/theme';
+import { addStops, recommendStops } from '../utils/recommend';
 import {
-  COMMUTERS, TRANSPORTS, faresOf, hasPin, labelsOf, makeLabel, matchLabel, parseAmount,
+  COMMUTERS, TRANSPORTS, faresOf, cleanLabel, hasPin, labelsOf, makeLabel, matchLabel, parseAmount,
   saveProblem, validateRoute,
 } from '../utils/routes';
 
 const NEW_LABEL = '＋ Create a new Route Label';
 const MAX_PHOTO_CHARS = 900000; // a Firestore document holds at most 1 MiB
 
-const EMPTY = { title: '', label: '', start: null, end: null, passing: [], dropId: null, fares: {}, photoAt: null };
+const EMPTY = { title: '', label: '', before: [], start: null, end: null, passing: [], dropId: null, fares: {}, photoAt: null };
+
+// Changes the stops before the start and the passing ones the same way.
+const mapStops = (r, change) => ({ before: change(r.before ?? []), passing: change(r.passing) });
+
+let lastId = 0;
+const newStopId = () => `s${Date.now()}-${lastId++}`;
 
 // Fares are edited as text.
 function initialFares(route) {
@@ -46,16 +54,20 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
     return routes.find((r) => r.id === params?.routeId) ?? EMPTY;
   });
   const [fares, setFares] = useState(() => draft?.fares ?? initialFares(route));
-  const [target, setTarget] = useState(null); // 'start', 'end' or a passing spot id: what a map tap places
+  const [target, setTarget] = useState(null); // 'start', 'end' or a stop's id: what a map tap places
+  const [renamed, setRenamed] = useState(draft?.renamed ?? null); // the new name of an existing label, while editing it
   const [newLabel, setNewLabel] = useState(draft?.newLabel ?? null); // [from, to] while creating a label
   const [photo, setPhoto] = useState(draft?.photo ?? null); // base64 of a newly picked photo
   const wide = useWindowDimensions().width >= WIDE;
   const [saving, setSaving] = useState(false);
 
-  // key: 'start', 'end' or a passing spot id
+  const suggestions = useMemo(() => recommendStops(route, places), [route, places]);
+  const before = route.before ?? [];
+
+  // key: 'start', 'end' or a stop's id
   const updateStop = (key, changes) => setRoute((r) => (key === 'start' || key === 'end'
     ? { ...r, [key]: { name: '', latitude: null, longitude: null, ...r[key], ...changes } }
-    : { ...r, passing: r.passing.map((p) => (p.id === key ? { ...p, ...changes } : p)) }));
+    : { ...r, ...mapStops(r, (list) => list.map((p) => (p.id === key ? { ...p, ...changes } : p))) }));
 
   const pick = ({ latitude, longitude }) => {
     if (!target) return;
@@ -64,23 +76,14 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
   };
 
   const addStop = () => {
-    const id = `s${Date.now()}`;
+    const id = newStopId();
     setRoute((r) => ({ ...r, passing: [...r.passing, { id, name: '', latitude: null, longitude: null }] }));
     setTarget(id);
   };
 
   const removeStop = (id) => {
     if (target === id) setTarget(null);
-    setRoute((r) => ({ ...r, passing: r.passing.filter((p) => p.id !== id) }));
-  };
-
-  // Different labels often share the road, so their stops can be copied and then trimmed.
-  const copyStops = (label) => {
-    const from = place.rides.find((r) => r.label === label);
-    const now = Date.now();
-    const passing = [...from.passing, from.end]
-      .map(({ name, latitude, longitude }, i) => ({ id: `s${now + i}`, name, latitude, longitude }));
-    setRoute((r) => ({ ...r, passing }));
+    setRoute((r) => ({ ...r, ...mapStops(r, (list) => list.filter((p) => p.id !== id)) }));
   };
 
   const moveUp = (i) => setRoute((r) => {
@@ -121,10 +124,12 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
     const next = {
       ...route,
       title: route.title.trim(),
-      label: newLabel ? matchLabel(makeLabel(...newLabel), labelsOf(routes)) : route.label,
+      label: newLabel ? matchLabel(makeLabel(...newLabel), labelsOf(routes))
+        : renamed != null ? matchLabel(cleanLabel(renamed), labelsOf(routes).filter((l) => l !== route.label))
+          : route.label,
       start: cleanStop(route.start),
       end: cleanStop(route.end),
-      passing: route.passing.map(cleanStop).map((p, i) => p ?? route.passing[i]),
+      ...mapStops(route, (list) => list.map((p) => cleanStop(p) ?? p)),
       fares: { ...route.fares, end: fares.map((f) => ({ ...f, amount: parseAmount(f.amount) })) },
     };
     const problem = validateRoute(next);
@@ -134,7 +139,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
     }
     setSaving(true);
     try {
-      await saveRoute(next, photo);
+      await saveRoute(next, photo, renamed != null ? route.label : null);
       if (draft) await deleteDraft(draft.id).catch((e) => console.error('Error removing draft:', e));
       navigation.goBack();
     } catch (e) {
@@ -147,7 +152,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
   // Keeps everything as typed, without checking it
   const keepDraft = async () => {
     try {
-      await saveDraft({ id: draft?.id, route, fares, newLabel, photo });
+      await saveDraft({ id: draft?.id, route, fares, newLabel, renamed, photo });
       navigation.goBack();
     } catch (e) {
       console.error('Error saving draft:', e);
@@ -155,7 +160,8 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
     }
   };
 
-  const targetName = target === 'start' || target === 'end' ? `the ${target}` : 'the passing spot';
+  const targetName = target === 'start' || target === 'end' ? `the ${target}` : 'the stop';
+  const heading = place ? `Add another route at ${place.name}` : route.id ? 'Edit route' : 'Add a spot';
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -163,7 +169,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.topBtn} accessibilityRole="button" accessibilityLabel="Back">
           <Icon name="arrow-left" size={24} />
         </TouchableOpacity>
-        <Text style={styles.topTitle}>{route.id ? 'Edit spot' : 'Add a spot'}</Text>
+        <Text style={styles.topTitle} numberOfLines={1}>{heading}</Text>
       </View>
 
       <View style={[{ flex: 1 }, wide && { flexDirection: 'row-reverse' }]}>
@@ -178,14 +184,19 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
 
       <KeyboardAvoidingView style={wide ? styles.formWide : { flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Text style={styles.heading}>Spot title</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. City Height Shell"
-            placeholderTextColor={COLORS.textMuted}
-            value={route.title}
-            onChangeText={(title) => setRoute((r) => ({ ...r, title }))}
-          />
+          {/* Another route belongs to the spot it is added at, which has its title already */}
+          {!place && (
+            <>
+              <Text style={styles.heading}>Spot title</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. City Height Shell"
+                placeholderTextColor={COLORS.textMuted}
+                value={route.title}
+                onChangeText={(title) => setRoute((r) => ({ ...r, title }))}
+              />
+            </>
+          )}
 
           <Text style={styles.heading}>Route Label</Text>
           <Text style={styles.hint}>The sign on the side of the bus or jeep.</Text>
@@ -194,8 +205,9 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
             placeholder="Choose a Route Label"
             options={[...labelsOf(routes), NEW_LABEL]}
             onSelect={(v) => {
-              if (v === NEW_LABEL) { setNewLabel(newLabel ?? ['', '']); return; }
+              if (v === NEW_LABEL) { setNewLabel(newLabel ?? ['', '']); setRenamed(null); return; }
               setNewLabel(null);
+              setRenamed(null);
               setRoute((r) => ({ ...r, label: v }));
             }}
           />
@@ -213,6 +225,24 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
               ))}
             </View>
           )}
+
+          {!!route.id && !newLabel && (renamed == null ? (
+            <TouchableOpacity style={styles.addBtn} onPress={() => setRenamed(route.label)} accessibilityRole="button">
+              <Text style={styles.addText}>Rename this Route Label</Text>
+            </TouchableOpacity>
+          ) : (
+            <>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. Handumanan - Libertad"
+                placeholderTextColor={COLORS.textMuted}
+                accessibilityLabel="New name of the Route Label"
+                value={renamed}
+                onChangeText={setRenamed}
+              />
+              <Text style={styles.hint}>Every spot with this label gets the new name.</Text>
+            </>
+          ))}
 
           <Text style={styles.heading}>Start and end</Text>
           <Text style={styles.hint}>Pin where you ride, and the farthest stop you know. You can add farther ones later.</Text>
@@ -234,15 +264,39 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
             </StopRow>
           ))}
 
+          {suggestions.length > 0 && (
+            <>
+              <Text style={styles.heading}>Stops from your other routes</Text>
+              <Text style={styles.hint}>Add the ones this ride really passes. Each becomes a spot you can take it from.</Text>
+              <StopSuggestions
+                groups={suggestions}
+                start={route.start?.name || 'the start'}
+                onAdd={(stops) => setRoute((r) => addStops(r, stops, newStopId))}
+              />
+            </>
+          )}
+
+          {before.length > 0 && (
+            <>
+              <Text style={styles.heading}>Before {route.start?.name || 'the start'}</Text>
+              <Text style={styles.hint}>Where it comes from, in riding order.</Text>
+              {before.map((p) => (
+                <StopRow
+                  key={p.id}
+                  label="Name"
+                  stop={p}
+                  active={target === p.id}
+                  onName={(name) => updateStop(p.id, { name })}
+                  onPin={() => setTarget(target === p.id ? null : p.id)}
+                >
+                  <SmallBtn icon="close" label={`Remove ${p.name}`} onPress={() => removeStop(p.id)} />
+                </StopRow>
+              ))}
+            </>
+          )}
+
           <Text style={styles.heading}>Passing spots</Text>
           <Text style={styles.hint}>In riding order, with the names the driver or conductor calls out. Each one also becomes a spot you can ride from.</Text>
-          {place?.rides.some((r) => r.end) && (
-            <Dropdown
-              placeholder="Copy the stops of another label here"
-              options={[...new Set(place.rides.filter((r) => r.end).map((r) => r.label))]}
-              onSelect={copyStops}
-            />
-          )}
           {route.passing.map((p, i) => (
             <StopRow
               key={p.id}

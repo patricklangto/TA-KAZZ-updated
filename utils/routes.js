@@ -1,8 +1,9 @@
 // Pure helpers for commute routes, no React or Firebase, so `node utils/routes.test.js` can check them.
 //
 // Route shape:
-// { id, title, label, start, end, passing: [stop], dropId, fares: { end: [{ transport, commuter, amount }] } }
+// { id, title, label, before: [stop], start, end, passing: [stop], dropId, fares: { end: [{ transport, commuter, amount }] } }
 // start / end / stop = { name, latitude, longitude }, passing stops also have an id.
+// before = stops the vehicle passes before it reaches the start, in riding order. Missing on older spots.
 // dropId = the passing spot where a commute's ride gets off, null = the real end. A saved spot never
 // has one. A spot has one set of fares, also for its passing spots. Spots saved by an earlier version may
 // still hold others under a passing spot's id.
@@ -45,6 +46,7 @@ export function priceRange(route) {
 
 const norm = (s) => s.trim().replace(/\s+/g, ' ');
 
+export const cleanLabel = norm;
 export const makeLabel = (a, b) => (norm(a) && norm(b) ? `${norm(a)} - ${norm(b)}` : '');
 
 // Reuses an existing label's spelling so "mansilingan - central market" doesn't become a second label.
@@ -69,7 +71,7 @@ export function validateRoute(route) {
     if (hasPin(route[key]) && !route[key].name.trim()) return `Name the ${name}.`;
     if (!hasPin(route[key]) && route[key]?.name.trim()) return `Pin the ${name} on the map.`;
   }
-  for (const p of route.passing) {
+  for (const p of [...(route.before ?? []), ...route.passing]) {
     if (!p.name.trim()) return 'Name every passing spot.';
     if (!hasPin(p)) return `Pin "${p.name.trim()}" on the map.`;
   }
@@ -115,13 +117,13 @@ export function nearestFirst(items, from, pointOf = boardingPoint) {
 export const walkingRange = (nearest, accuracy, ranges) =>
   (accuracy > 500 ? Infinity : ranges.find((km) => nearest <= km) ?? Infinity);
 
-const nameKey = (name) => (name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export const nameKey = (name) => (name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 // Pins on the same corner are one place whatever they are called. The two sides of a road, or a
 // pin that is a little off, are one place when they have the same name.
 const SAME_CORNER_KM = 0.03;
 const SAME_NAME_KM = 0.3;
-const samePlace = (place, stop) => {
+export const samePlace = (place, stop) => {
   const km = distanceKm(place, stop);
   return km < SAME_CORNER_KM || (km < SAME_NAME_KM && stop.names.some((n) => nameKey(n) && place.names.includes(nameKey(n))));
 };
@@ -134,6 +136,7 @@ function stopsOf(route) {
   });
   const hasStart = hasPin(route.start);
   return [
+    ...(route.before ?? []).filter(hasPin).map((p) => stop(p, [`${route.id}/${p.id}`])),
     ...(hasStart ? [stop(route.start, [route.id], true)] : []),
     ...route.passing.filter(hasPin).map((p) => stop(p, [`${route.id}/${p.id}`])),
     ...(hasPin(route.end) ? [stop(route.end, [...(hasStart ? [] : [route.id]), `${route.id}/end`], !hasStart)] : []),
@@ -141,7 +144,7 @@ function stopsOf(route) {
 }
 
 // The cosine of the angle between two directions: 1 = the same way, -1 = opposite.
-function heading(fromA, toA, fromB, toB) {
+export function heading(fromA, toA, fromB, toB) {
   const v = (p, q) => [q.latitude - p.latitude, q.longitude - p.longitude];
   const [a, b] = [v(fromA, toA), v(fromB, toB)];
   return (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1);

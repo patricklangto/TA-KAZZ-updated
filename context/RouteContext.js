@@ -27,7 +27,7 @@ export function RouteProvider({ children }) {
   const places = useMemo(() => buildNetwork(routes), [routes]);
 
   // Drafts of unfinished spots stay on this phone or browser, one entry each, so they work offline
-  // and need no database rules: { id, route, fares, newLabel, photo, savedAt }.
+  // and need no database rules: { id, route, fares, newLabel, renamed, photo, savedAt }.
   const draftPrefix = `spotDraft:${user?.uid}:`;
   const byNewest = (list) => [...list].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 
@@ -59,7 +59,9 @@ export function RouteProvider({ children }) {
   const photoRef = (id) => doc(db, 'users', user.uid, 'routePhotos', id);
 
   // These throw on failure, so the screen can tell the user.
-  const saveRoute = async ({ id, ...route }, newPhoto) => {
+  // `oldLabel`: the label was renamed, so its other spots follow. Commutes refer to spots by id and
+  // aren't affected.
+  const saveRoute = async ({ id, ...route }, newPhoto, oldLabel) => {
     const batch = writeBatch(db);
     const now = new Date().toISOString();
     const routeId = id ?? doc(collection(db, 'users', user.uid, 'routes')).id;
@@ -71,6 +73,10 @@ export function RouteProvider({ children }) {
       updatedAt: now,
     });
     if (newPhoto) batch.set(photoRef(routeId), { data: newPhoto });
+    if (oldLabel) {
+      routes.filter((r) => r.label === oldLabel && r.id !== id)
+        .forEach((r) => batch.update(routeRef(r.id), { label: route.label, updatedAt: now }));
+    }
     await batch.commit();
   };
 

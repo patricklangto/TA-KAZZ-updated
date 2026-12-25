@@ -26,7 +26,7 @@ export default function PlaceSheet({ place, onClose, onOpen, onAdd, onNewLabel }
           <SpotCard key={r.id} route={r} atPlace onPress={() => onOpen(r)} onAdd={() => onAdd(r)} />
         ))}
         <TouchableOpacity style={styles.another} onPress={onNewLabel} accessibilityRole="button">
-          <Text style={styles.anotherText}>+ Another Route Label here</Text>
+          <Text style={styles.anotherText}>+ Add another route here</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

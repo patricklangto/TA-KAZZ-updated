@@ -64,6 +64,10 @@ export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
         ))}
         {!route.end && <Text style={styles.hint}>No stops after this one yet.</Text>}
 
+        <TouchableOpacity style={styles.edit} onPress={() => onEdit(route.spotId)} accessibilityRole="button">
+          <Icon name="pencil-outline" color={COLORS.accent} />
+          <Text style={styles.editText}>Edit route</Text>
+        </TouchableOpacity>
         {route.end && (
           <TouchableOpacity style={styles.add} onPress={onAdd} accessibilityRole="button">
             <Text style={styles.addText}>+ Add to a commute</Text>
@@ -104,6 +108,8 @@ const styles = StyleSheet.create({
   stop: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.bgInput },
   spot: { flexDirection: 'row', alignItems: 'center' },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  add: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: COLORS.accent, marginTop: 14 },
+  add: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: COLORS.accent, marginTop: 8 },
+  edit: { minHeight: 46, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: COLORS.accent, marginTop: 14 },
+  editText: { color: COLORS.accent, fontSize: 14, fontWeight: '700' },
   addText: { color: COLORS.black, fontSize: 14, fontWeight: '700' },
 });
