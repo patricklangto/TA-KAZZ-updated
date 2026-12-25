@@ -57,7 +57,7 @@ function Ride({ number, route, onDrop, onEdit, onRemove }) {
 
 export default function CommuteScreen({ navigation, route: { params } }) {
   const { quick, commutes, startQuick, addRide, removeRide, setRideDrop, deleteCommute } = useCommutes();
-  const { routes, spots } = useRoutes();
+  const { routes, places } = useRoutes();
   const [picking, setPicking] = useState(false);
   const { here } = useMyLocation();
   const wide = useWindowDimensions().width >= WIDE;
@@ -136,16 +136,16 @@ export default function CommuteScreen({ navigation, route: { params } }) {
             </View>
             {(last || here) && <Text style={styles.small}>Nearest to {last ? last.name : 'you'} first.</Text>}
             <FlatList
-              data={nearestFirst(spots, last ?? here)}
+              data={nearestFirst(places.flatMap((p) => p.rides), last ?? here)}
               ListEmptyComponent={<Text style={styles.text}>No spots yet. Add one on the map first.</Text>}
-              keyExtractor={(x) => x.route.id}
+              keyExtractor={(x) => x.item.id}
               renderItem={({ item }) => (
                 <SpotCard
-                  route={item.route}
+                  route={item.item}
                   distance={item.distance}
                   onPress={() => {
                     setPicking(false);
-                    add({ routeId: item.route.id, dropId: null }).catch(failed('Not added'));
+                    add({ routeId: item.item.id, dropId: null }).catch(failed('Not added'));
                   }}
                 />
               )}

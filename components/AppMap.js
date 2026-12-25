@@ -7,7 +7,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebaseconfig';
 import LocationBottomSheet from './Map/Locationbottomsheet';
 import LocationListSheet from './Map/LocationListSheet';
-import RouteOverlay, { BACOLOD } from './Map/RouteOverlay';
+import RouteOverlay, { BACOLOD, PlacePin } from './Map/RouteOverlay';
 import RouteDetailSheet, { PANEL_WIDTH } from './Map/RouteDetailSheet';
 import DraftList from './Map/DraftList';
 import { COLORS, WIDE } from '../constants/theme';
@@ -19,6 +19,7 @@ import { boardingPoint, linePoints, nearestFirst } from '../utils/routes';
 import useMyLocation from '../utils/useMyLocation';
 import AddToCommute from './AddToCommute';
 import NearbySheet from './Map/NearbySheet';
+import PlaceSheet from './Map/PlaceSheet';
 
 const TYPE_CONFIG = {
   mountain: { bg: '#4CAF82', image: require('../assets/custommarkerimage/mountain.png'), label: 'Mountain' },
@@ -86,7 +87,7 @@ export default function AppMap({ navigation }) {
   const mapRef = useRef(null);
   const mapHeight = useRef(0);
   const wide = useWindowDimensions().width >= WIDE;
-  const { routes, spots, routesError, drafts } = useRoutes();
+  const { routes, spots, places, routesError, drafts } = useRoutes();
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [nearbyOpen, setNearbyOpen] = useState(false);
   const [adding, setAdding] = useState(null); // the spot being added to a commute
@@ -97,14 +98,21 @@ export default function AppMap({ navigation }) {
   const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
   const selectedRoute = spots.find((r) => r.id === selectedRouteId) ?? null;
-  // The open spot shows its passing spots itself.
-  const pins = spots.filter((r) => !selectedRoute || r === selectedRoute
-    || (r.parentId ?? r.id) !== (selectedRoute.parentId ?? selectedRoute.id));
-  const showNearby = mode === 'commute' && nearbyOpen && !selectedRoute && routes.length > 0;
-  const panelOpen = !!selectedRoute || showNearby;
+  const [selectedPlaceId, setSelectedPlaceId] = useState(null);
+  const selectedPlace = places.find((p) => p.id === selectedPlaceId) ?? null;
+  const showNearby = mode === 'commute' && nearbyOpen && !selectedRoute && !selectedPlace && routes.length > 0;
+  const panelOpen = !!selectedRoute || !!selectedPlace || showNearby;
+
+  // A place with a single ride opens that ride.
+  const openPlace = (place) => {
+    const single = place.rides.length + place.older.length === 1;
+    setSelectedPlaceId(single ? null : place.id);
+    setSelectedRouteId(single ? place.rides[0].id : null);
+  };
 
   const switchMode = (next) => {
     setMode(next);
+    setSelectedPlaceId(null);
     setSelectedRouteId(null);
     setSelectedLocation(null);
     setActiveFilter(null);
@@ -128,12 +136,12 @@ export default function AppMap({ navigation }) {
   // Open the map where the user is, with their nearest spot if it's close by. Without a location,
   // show their spots. After a spot is added, show that one too.
   const showAround = (listOpen) => {
-    if (mode !== 'commute' || selectedRoute) return;
+    if (mode !== 'commute' || selectedRoute || selectedPlace) return;
     const added = routes.find((r) => Date.now() - Date.parse(r.createdAt) < 10000);
-    const near = here && nearestFirst(spots, here)[0];
+    const near = here && nearestFirst(places, here, (p) => p)[0];
     const points = here
-      ? [here, ...(near?.distance < 5 ? [boardingPoint(near.route)] : []), ...(added ? [boardingPoint(added)] : [])]
-      : spots.map(boardingPoint);
+      ? [here, ...(near?.distance < 5 ? [near.item] : []), ...(added ? [boardingPoint(added)] : [])]
+      : places;
     showPoints(points, wide
       ? { top: 130, right: 60, bottom: 160, left: (listOpen ? PANEL_WIDTH : 0) + 60 }
       : { top: 130, right: 60, bottom: listOpen ? mapHeight.current * 0.44 + 20 : 190, left: 60 });
@@ -142,6 +150,11 @@ export default function AppMap({ navigation }) {
 
   // The list covers part of the map, so move what it would hide.
   const openNearby = () => { setNearbyOpen(true); showAround(true); };
+
+  // Centre the selected place
+  useEffect(() => {
+    if (selectedPlace && !selectedRoute) showPoints([selectedPlace]);
+  }, [selectedPlace?.id, !selectedRoute]);
 
   // Show the whole selected line beside or above the details sheet
   useEffect(() => {
@@ -287,14 +300,10 @@ export default function AppMap({ navigation }) {
         showsUserLocationButton={false} 
   showsMyLocationButton={false}
       >
-        {mode === 'commute' && pins.map((r) => (
-          <RouteOverlay
-            key={r.id}
-            route={r}
-            open={r.id === selectedRouteId}
-            onPress={() => setSelectedRouteId(r.id)}
-          />
+        {mode === 'commute' && !selectedRoute && places.map((p) => (
+          <PlacePin key={p.id} place={p} onPress={() => openPlace(p)} />
         ))}
+        {mode === 'commute' && selectedRoute && <RouteOverlay key={selectedRoute.id} route={selectedRoute} />}
 
         {mode === 'hiking' && visibleLocations.map((item) => {
           const typeKey     = item?.type?.toLowerCase();
@@ -317,7 +326,7 @@ export default function AppMap({ navigation }) {
       {mode === 'hiking' && <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />}
       {mode === 'hiking' && loading && <ActivityIndicator style={styles.loading} size="large" color="#0A2416" />}
 
-      {mode === 'commute' && !selectedRoute && notices.length > 0 && (
+      {mode === 'commute' && !selectedRoute && !selectedPlace && notices.length > 0 && (
         <View style={[styles.notice, wide && panelOpen && styles.noticeBesidePanel]} pointerEvents="none">
           {notices.map((text) => <Text key={text} style={styles.noticeText}>{text}</Text>)}
         </View>
@@ -338,7 +347,7 @@ export default function AppMap({ navigation }) {
         )}
       </TouchableOpacity>
 
-      {mode === 'commute' && !selectedRoute && (wide || !showNearby) && (
+      {mode === 'commute' && !selectedRoute && !selectedPlace && (wide || !showNearby) && (
         <View style={[styles.bottomBar, wide && showNearby && { left: PANEL_WIDTH }]} pointerEvents="box-none">
           {drafts.length > 0 && (
             <TouchableOpacity style={styles.smallBtn} onPress={() => setDraftsOpen(true)} accessibilityRole="button">
@@ -370,10 +379,10 @@ export default function AppMap({ navigation }) {
 
       {showNearby && (
         <NearbySheet
-          routes={spots}
+          places={places}
           here={here}
           onClose={() => setNearbyOpen(false)}
-          onOpen={(r) => setSelectedRouteId(r.id)}
+          onOpen={openPlace}
           onAdd={setAdding}
           onNewSpot={() => navigation.navigate('RouteForm')}
           draftCount={drafts.length}
@@ -397,6 +406,15 @@ export default function AppMap({ navigation }) {
         onMoreDetails={handleMoreDetails}
         navigation={navigation}
       />
+
+      {selectedPlace && !selectedRoute && (
+        <PlaceSheet
+          place={selectedPlace}
+          onClose={() => setSelectedPlaceId(null)}
+          onOpen={(r) => setSelectedRouteId(r.id)}
+          onAdd={setAdding}
+        />
+      )}
 
       {selectedRoute && (
         <RouteDetailSheet

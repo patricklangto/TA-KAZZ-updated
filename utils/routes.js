@@ -102,10 +102,10 @@ export function distanceKm(a, b) {
 
 export const formatDistance = (km) => (km < 1 ? `${Math.round(km * 100) * 10} m away` : `${km.toFixed(1)} km away`);
 
-// [{ route, distance }], nearest to `from` first. Without `from` the distance is null.
-export function nearestFirst(routes, from) {
-  return routes
-    .map((route) => ({ route, distance: hasPin(from) ? distanceKm(from, boardingPoint(route)) : null }))
+// [{ item, distance }], nearest to `from` first. Without `from` the distance is null.
+export function nearestFirst(items, from, pointOf = boardingPoint) {
+  return items
+    .map((item) => ({ item, distance: hasPin(from) ? distanceKm(from, pointOf(item)) : null }))
     .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
 }
 
@@ -125,23 +125,63 @@ function boardAt(route, stopId) {
   };
 }
 
-const NEAR_KM = 0.05;
-const samePlace = (a, b) => (hasPin(a) && hasPin(b) ? distanceKm(a, b) < NEAR_KM : hasPin(a) === hasPin(b));
+// Every ride the user can board: the saved spots, and each of their passing spots.
+export const allSpots = (routes) => [
+  ...routes,
+  ...routes.flatMap((route) => route.passing
+    .filter(hasPin)
+    .map((stop) => boardAt(route, stop.id))
+    .filter((spot) => hasPin(spot.end) || spot.passing.length > 0)),
+];
 
-// Every place the user can ride from: the saved spots and their passing spots. A passing spot is left
-// out when the same ride (label and end) can already be taken from that place.
-export function allSpots(routes) {
-  const spots = [...routes];
-  for (const route of routes) {
-    for (const stop of route.passing) {
-      const spot = boardAt(route, stop.id);
-      const ridesOn = hasPin(spot.end) || spot.passing.length > 0;
-      const known = spots.some((s) => s.label === spot.label
-        && samePlace(s.end, spot.end) && samePlace(boardingPoint(s), spot.start));
-      if (hasPin(stop) && ridesOn && !known) spots.push(spot);
-    }
+const nameKey = (name) => (name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+// Pins on the same corner are one place whatever they are called. The two sides of a road, or a
+// pin that is a little off, are one place when they have the same name.
+const SAME_CORNER_KM = 0.03;
+const SAME_NAME_KM = 0.3;
+function samePlace(a, b, namesOf = (p) => [p.name]) {
+  const km = distanceKm(a, b);
+  if (km < SAME_CORNER_KM) return true;
+  const names = namesOf(b).map(nameKey);
+  return km < SAME_NAME_KM && namesOf(a).map(nameKey).some((n) => n && names.includes(n));
+}
+
+// Whether two rides from one place, with the same label, go the same way: they share a later stop,
+// or else their last stops lie on the same side of the place.
+function sameDirection(a, b) {
+  const [from, ...restA] = linePoints(a);
+  const [, ...restB] = linePoints(b);
+  if (!restA.length || !restB.length) return true;
+  if (restA.some((p) => restB.some((q) => samePlace(p, q)))) return true;
+  const [endA, endB] = [restA.at(-1), restB.at(-1)];
+  return (endA.latitude - from.latitude) * (endB.latitude - from.latitude)
+    + (endA.longitude - from.longitude) * (endB.longitude - from.longitude) > 0;
+}
+
+// Groups the spots into places: [{ id, name, latitude, longitude, rides, older }]. When the user added
+// the same label more than once in the same direction, `rides` has the latest one. A saved spot that
+// was replaced that way is in `older`, so it can still be opened.
+export function placesOf(spots) {
+  const places = [];
+  for (const spot of spots) {
+    const { latitude, longitude, name } = boardingPoint(spot);
+    const at = { latitude, longitude, names: [spot.title, name] };
+    const place = places.find((p) => samePlace(p, at, (x) => x.names));
+    if (place) place.all.push(spot);
+    else places.push({ ...at, id: spot.id, name: spot.title, all: [spot] });
   }
-  return spots;
+  return places.map(({ all, names, ...place }) => {
+    const rides = [];
+    const older = [];
+    for (const spot of [...all].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))) {
+      const replaced = rides.some((r) => r.label === spot.label && sameDirection(r, spot)
+        && transportsOf(spot).every((t) => transportsOf(r).includes(t)));
+      if (!replaced) rides.push(spot);
+      else if (!spot.parentId) older.push(spot);
+    }
+    return { ...place, rides, older };
+  });
 }
 
 // The spot of a commute's ride, ending at that ride's own drop-off. Null when the spot was deleted.

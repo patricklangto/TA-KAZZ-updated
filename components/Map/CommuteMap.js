@@ -33,7 +33,7 @@ export default function CommuteMap({ rides }) {
       onMapReady={show}
       showsUserLocation={!!here}
     >
-      {rides.map((r) => <RouteOverlay key={r.rideId} route={r} open />)}
+      {rides.map((r) => <RouteOverlay key={r.rideId} route={r} />)}
     </MapView>
   );
 }
