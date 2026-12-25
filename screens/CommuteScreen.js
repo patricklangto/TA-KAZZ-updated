@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { FlatList, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Alert } from '../utils/alert';
-import { COLORS, WIDE } from '../constants/theme';
+import { COLORS, WIDE, rideColor } from '../constants/theme';
 import BottomTabBar from '../components/Bottomtabbar';
 import Icon from '../components/Icon';
 import Dropdown from '../components/Dropdown';
@@ -21,7 +21,7 @@ const failed = (what) => (e) => {
   Alert.alert(what, saveProblem(e));
 };
 
-function Ride({ number, route, onDrop, onEdit, onRemove }) {
+function Ride({ number, color, route, onDrop, onEdit, onRemove }) {
   if (!route) {
     return (
       <View style={styles.card}>
@@ -33,7 +33,10 @@ function Ride({ number, route, onDrop, onEdit, onRemove }) {
   const stops = [...route.passing, ...(route.end ? [route.end] : [])];
   return (
     <View style={styles.card}>
-      <Text style={styles.take}>{number}. Take the {transportsOf(route).join(' or ')}</Text>
+      <View style={styles.head}>
+        <View style={[styles.line, { backgroundColor: color }]} />
+        <Text style={styles.take}>{number}. Take the {transportsOf(route).join(' or ')}</Text>
+      </View>
       <Text style={styles.sign}>{route.label}</Text>
       <Text style={styles.small}>Wait at</Text>
       <Text style={styles.text}>{route.title}{route.start?.name && route.start.name !== route.title ? ` (${route.start.name})` : ''}</Text>
@@ -101,7 +104,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
 
       <View style={[{ flex: 1 }, wide && { flexDirection: 'row-reverse' }]}>
         <View style={wide ? { flex: 1 } : styles.map}>
-          <CommuteMap rides={found} />
+          <CommuteMap rides={rides.map(({ route }, i) => ({ route, color: rideColor(i) })).filter((r) => r.route)} />
         </View>
         <ScrollView style={wide ? styles.listWide : { flex: 1 }} contentContainerStyle={styles.body}>
           {isQuick && !rides.length && <Text style={styles.text}>For a trip you're making now. Add the first jeep or bus you'll ride.</Text>}
@@ -109,6 +112,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
             <Ride
               key={ride.id}
               number={i + 1}
+              color={rideColor(i)}
               route={route}
               onDrop={(dropId) => setRideDrop(commute.id, ride.id, dropId).catch(failed('Drop-off not changed'))}
               onEdit={() => navigation.navigate('RouteForm', { routeId: route.spotId })}
@@ -168,6 +172,8 @@ const styles = StyleSheet.create({
   listWide: { flexGrow: 0, flexShrink: 0, width: 420 },
   body: { padding: 14, paddingBottom: 40, gap: 12 },
   card: { backgroundColor: COLORS.bgDeep, borderWidth: 1, borderColor: COLORS.borderInput, borderRadius: 14, padding: 14, gap: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  line: { width: 24, height: 5, borderRadius: 3 },
   take: { color: COLORS.white, fontSize: 16, fontWeight: '700' },
   sign: { color: COLORS.accent, fontSize: 17, fontWeight: '700' },
   small: { color: COLORS.textMuted, fontSize: 12, marginTop: 4 },
