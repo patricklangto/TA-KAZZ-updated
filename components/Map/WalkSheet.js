@@ -6,6 +6,7 @@ import Icon from '../Icon';
 import Dropdown from '../Dropdown';
 import SpotPhoto from '../SpotPhoto';
 import WalkTags from '../WalkTags';
+import WalkRatings from '../WalkRatings';
 import { useWalks } from '../../context/WalkContext';
 import { COLORS, WIDE } from '../../constants/theme';
 import { formatKm, saveProblem } from '../../utils/routes';
@@ -15,7 +16,7 @@ import shareText from '../../utils/share';
 
 // A place to walk from: its name, picture and where to walk to. Once that is chosen, it shows the walk,
 // which has no id until it is saved. `goals` = [{ place, km }] and `spots` = those passed during the walk.
-export default function WalkSheet({ place, walk, goals, spots, onClose, onOpen, onGoal, onEdit, onDeleted }) {
+export default function WalkSheet({ place, walk, goals, spots, onClose, onOpen, onGoal, onStart, onEdit, onDeleted }) {
   const { deleteWalk } = useWalks();
   const wide = useWindowDimensions().width >= WIDE;
 
@@ -62,11 +63,14 @@ export default function WalkSheet({ place, walk, goals, spots, onClose, onOpen, 
         {walk ? (
           <>
             <Text style={styles.text}>About {formatKm(walkLength(walk))}</Text>
-            <WalkTags walk={walk} />
             {spots.length > 0 && <Text style={styles.text}>Pass {spots.map((p) => p.name).join(', ')}</Text>}
+            <WalkRatings walk={walk} />
+            <TouchableOpacity style={[styles.save, { backgroundColor: COLORS.accent }]} onPress={() => onStart(walk)} accessibilityRole="button">
+              <Text style={[styles.saveText, { color: COLORS.black }]}>Start this walk</Text>
+            </TouchableOpacity>
             {!walk.id && (
               <TouchableOpacity style={styles.save} onPress={() => onEdit({ plan: walk })} accessibilityRole="button">
-                <Text style={styles.saveText}>Save this walk</Text>
+                <Text style={styles.saveText}>Save without walking</Text>
               </TouchableOpacity>
             )}
           </>

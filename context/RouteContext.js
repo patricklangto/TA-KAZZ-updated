@@ -6,10 +6,12 @@ import { collection, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 import useSynced from './useSynced';
 import { buildNetwork } from '../utils/routes';
+import { publicId, publicSpot } from '../utils/sharing';
 
 const RouteContext = createContext(null);
 
-// The user's own commute routes, private to them: users/{uid}/routes.
+// The user's own commute routes, private to them: users/{uid}/routes. A spot they make public also has a
+// copy without its photo in `publicSpots`.
 // Photos sit in users/{uid}/routePhotos so the route list stays light. They are small JPEGs kept
 // in Firestore because Firebase Storage needs the paid plan.
 export function RouteProvider({ children }) {
@@ -57,6 +59,8 @@ export function RouteProvider({ children }) {
 
   const routeRef = (id) => doc(db, 'users', user.uid, 'routes', id);
   const photoRef = (id) => doc(db, 'users', user.uid, 'routePhotos', id);
+  const publicRef = (id) => doc(db, 'publicSpots', publicId(user.uid, id));
+  const isPublic = (id) => !!routes.find((r) => r.id === id)?.public;
 
   // These throw on failure, so the screen can tell the user.
   // `oldLabel`: the label was renamed, so its other spots follow. Commutes refer to spots by id and
@@ -65,17 +69,24 @@ export function RouteProvider({ children }) {
     const batch = writeBatch(db);
     const now = new Date().toISOString();
     const routeId = id ?? doc(collection(db, 'users', user.uid, 'routes')).id;
-    batch.set(routeRef(routeId), {
+    const saved = {
       ...route,
+      public: !!route.public,
       dropId: null,
       photoAt: newPhoto ? now : route.photoAt ?? null,
       createdAt: route.createdAt ?? now,
       updatedAt: now,
-    });
+    };
+    batch.set(routeRef(routeId), saved);
+    if (saved.public) batch.set(publicRef(routeId), publicSpot(saved, user.uid));
+    else if (isPublic(routeId)) batch.delete(publicRef(routeId));
     if (newPhoto) batch.set(photoRef(routeId), { data: newPhoto });
     if (oldLabel) {
       routes.filter((r) => r.label === oldLabel && r.id !== id)
-        .forEach((r) => batch.update(routeRef(r.id), { label: route.label, updatedAt: now }));
+        .forEach((r) => {
+          batch.update(routeRef(r.id), { label: route.label, updatedAt: now });
+          if (r.public) batch.update(publicRef(r.id), { label: route.label, updatedAt: now });
+        });
     }
     await batch.commit();
   };
@@ -84,6 +95,7 @@ export function RouteProvider({ children }) {
     const batch = writeBatch(db);
     batch.delete(routeRef(id));
     batch.delete(photoRef(id));
+    if (isPublic(id)) batch.delete(publicRef(id));
     await batch.commit();
   };
 

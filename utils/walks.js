@@ -1,7 +1,8 @@
 // Pure helpers for walking routes, checked by `node utils/walks.test.js`.
-// A walk: { id, start, end, passing: [stop], tags, createdAt }, with stops as in routes.js. The names of
+// A walk: { id, start, end, passing: [stop], tags, note, public, createdAt, updatedAt }, with stops as in routes.js. The names of
 // passing stops are optional, since they mostly give the walk its shape.
 import { distanceKm, hasPin, linePoints, nameKey, samePlace } from './routes.js';
+import { WALK_TAGS } from '../constants/walkTags.js';
 
 export const walkName = (walk) => `${walk.start.name} to ${walk.end.name}`;
 
@@ -84,11 +85,59 @@ export function spotsOnWalk(walk, places) {
     .sort((a, b) => a.along - b.along);
 }
 
+// Points spread evenly along a line of pins, at most 200.
+export function pointsAlong(line) {
+  const length = line.reduce((sum, p, i) => (i ? sum + distanceKm(line[i - 1], p) : 0), 0);
+  const step = Math.max(0.025, length / 200);
+  const between = (a, b, t) => a + (b - a) * t;
+  return line.flatMap((p, i) => {
+    if (!i) return [p];
+    const from = line[i - 1];
+    const n = Math.ceil(distanceKm(from, p) / step) || 1;
+    return Array.from({ length: n }, (_, k) => ({
+      latitude: between(from.latitude, p.latitude, (k + 1) / n), longitude: between(from.longitude, p.longitude, (k + 1) / n),
+    }));
+  });
+}
+
+const SHORT_SHARE = 0.1; // less than this is a road that only crosses the walk
+
+// What reviews of walks on the same road say about this walk. A review is a walk with tags, and `by` = who
+// wrote it. Every part of the walk goes by the majority of the people who rated that part, one vote each,
+// and by the worse tag when it is a tie.
+// [{ key, people, options: [{ value, label, icon, share: of the walk (0 to 1), agree: how many people }] }]
+export function tagsAlong(walk, reviews) {
+  const points = pointsAlong(linePoints(walk));
+  const near = reviews.map((review) => {
+    const line = linePoints(review);
+    return { review, at: points.map((p) => alongLine(line, p).off < BESIDE_KM) };
+  }).filter(({ at }) => at.filter(Boolean).length >= SHORT_SHARE * points.length)
+    .sort((a, b) => a.review.updatedAt.localeCompare(b.review.updatedAt));
+
+  return WALK_TAGS.map(({ key, options }) => {
+    const rated = near.filter(({ review }) => options.some((o) => o.value === review.tags?.[key]));
+    const winners = points.map((_, i) => {
+      const votes = new Map(rated.filter(({ at }) => at[i]).map(({ review }) => [review.by, review.tags[key]])); // the latest of each person
+      const count = (o) => [...votes.values()].filter((v) => v === o.value).length;
+      return votes.size ? options.reduce((best, o) => (count(o) > count(best) ? o : best)).value : null;
+    });
+    const latest = new Map(rated.map(({ review }) => [review.by, review.tags[key]]));
+    return {
+      key,
+      people: latest.size,
+      options: options.map((o) => ({
+        ...o, share: winners.filter((w) => w === o.value).length / points.length, agree: [...latest.values()].filter((v) => v === o.value).length,
+      })).filter((o) => o.share >= SHORT_SHARE),
+    };
+  }).filter((t) => t.options.length);
+}
+
 // Returns the first problem as a sentence for the user, or null.
 export function validateWalk(walk) {
   for (const key of ['start', 'end']) {
     if (!hasPin(walk[key])) return `Pin the ${key} on the map.`;
     if (!walk[key].name.trim()) return `Name the ${key}.`;
   }
-  return walk.passing.every(hasPin) ? null : 'Pin every point on the way, or remove it.';
+  if (!walk.passing.every(hasPin)) return 'Pin every point on the way, or remove it.';
+  return walk.public && !walk.note?.trim() && !Object.values(walk.tags).some(Boolean) ? 'Set at least one tag to share this walk.' : null;
 }

@@ -11,6 +11,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import Icon from '../components/Icon';
 import Dropdown from '../components/Dropdown';
 import { SmallBtn, StopRow, formStyles as styles } from '../components/FormParts';
+import PublicSwitch from '../components/PublicSwitch';
 import StopSuggestions from '../components/StopSuggestions';
 import RoutePickerMap from '../components/Map/RoutePickerMap';
 import { useRoutes } from '../context/RouteContext';
@@ -346,6 +347,13 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
           <TouchableOpacity style={styles.addBtn} onPress={pickPhoto}>
             <Text style={styles.addText}>{photo || route.photoAt ? 'Change photo' : '+ photo'}</Text>
           </TouchableOpacity>
+
+          <PublicSwitch
+            label="Make this spot and route public"
+            hint="Other users will see its title, stops, pins and fares, and can vote if it is reliable. Your name and photo stay private. Leave it off if a pin shows where you live."
+            value={route.public}
+            onChange={(on) => setRoute((r) => ({ ...r, public: on }))}
+          />
 
           <TouchableOpacity style={styles.save} onPress={save} disabled={saving} accessibilityRole="button">
             <Text style={styles.saveText}>{saving ? 'Saving…' : 'Save'}</Text>

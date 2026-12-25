@@ -5,10 +5,13 @@ import { Alert } from '../../utils/alert';
 import FareTable from '../FareTable';
 import Icon from '../Icon';
 import VehicleTags from '../VehicleTags';
+import Votes from '../Votes';
+import { useAuth } from '../../context/AuthContext';
 import { useRoutes } from '../../context/RouteContext';
 import { COLORS, WIDE } from '../../constants/theme';
 import { saveProblem } from '../../utils/routes';
 import { rideText } from '../../utils/shareText';
+import { publicId } from '../../utils/sharing';
 import shareText from '../../utils/share';
 
 export const PANEL_WIDTH = 380;
@@ -16,8 +19,10 @@ export const PANEL_WIDTH = 380;
 const lastStop = (spot) => spot.end?.name ?? spot.passing.at(-1)?.name;
 
 // One Route Label from one place. Covers the lower part of the map only, so the line stays visible
-// above it. On wide windows it is a panel on the left.
+// above it. On wide windows it is a panel on the left. A route with a `publicId` is another user's: it can
+// be voted on, but not changed.
 export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
+  const { user } = useAuth();
   const { deleteRoute } = useRoutes();
   const wide = useWindowDimensions().width >= WIDE;
 
@@ -59,34 +64,47 @@ export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
           <View key={p.id} style={styles.stop}>
             <Icon name="map-marker" size={18} color={p === route.end ? '#ff5a4d' : COLORS.accent} />
             <Text style={styles.text}>{p.name}</Text>
-            {p === route.end && <Text style={styles.hint}>Last stop you added</Text>}
+            {p === route.end && <Text style={styles.hint}>Last stop {route.publicId ? 'known' : 'you added'}</Text>}
           </View>
         ))}
         {!route.end && <Text style={styles.hint}>No stops after this one yet.</Text>}
 
-        <TouchableOpacity style={styles.edit} onPress={() => onEdit(route.spotId)} accessibilityRole="button">
-          <Icon name="pencil-outline" color={COLORS.accent} />
-          <Text style={styles.editText}>Edit route</Text>
-        </TouchableOpacity>
-        {route.end && (
-          <TouchableOpacity style={styles.add} onPress={onAdd} accessibilityRole="button">
-            <Text style={styles.addText}>+ Add to a commute</Text>
-          </TouchableOpacity>
-        )}
-
-        <Text style={styles.heading}>Saved spots on this route</Text>
-        <Text style={styles.hint}>Add stops to one, or add a spot with the same Route Label further along, and the route gets longer.</Text>
-        {route.spots.map((spot) => (
-          <View key={spot.id} style={styles.spot}>
-            <Text style={[styles.text, { flex: 1 }]}>{spot.title}{lastStop(spot) ? ` until ${lastStop(spot)}` : ''}</Text>
-            <TouchableOpacity style={styles.icon} onPress={() => onEdit(spot.id)} accessibilityRole="button" accessibilityLabel={`Edit ${spot.title}`}>
+        {route.publicId ? (
+          <>
+            <Text style={styles.heading}>Is this information reliable?</Text>
+            <Text style={styles.hint}>Another user shared this. Vote if you know this ride. Tap your vote again to take it back.</Text>
+            <Votes id={route.publicId} />
+          </>
+        ) : (
+          <>
+            <TouchableOpacity style={styles.edit} onPress={() => onEdit(route.spotId)} accessibilityRole="button">
               <Icon name="pencil-outline" color={COLORS.accent} />
+              <Text style={styles.editText}>Edit route</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.icon} onPress={() => confirmDelete(spot)} accessibilityRole="button" accessibilityLabel={`Delete ${spot.title}`}>
-              <Icon name="trash-can-outline" />
-            </TouchableOpacity>
-          </View>
-        ))}
+            {route.end && (
+              <TouchableOpacity style={styles.add} onPress={onAdd} accessibilityRole="button">
+                <Text style={styles.addText}>+ Add to a commute</Text>
+              </TouchableOpacity>
+            )}
+
+            <Text style={styles.heading}>Saved spots on this route</Text>
+            <Text style={styles.hint}>Add stops to one, or add a spot with the same Route Label further along, and the route gets longer.</Text>
+            {route.spots.map((spot) => (
+              <View key={spot.id} style={styles.spot}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.text}>{spot.title}{lastStop(spot) ? ` until ${lastStop(spot)}` : ''}</Text>
+                  {spot.public && <Votes id={publicId(user.uid, spot.id)} own />}
+                </View>
+                <TouchableOpacity style={styles.icon} onPress={() => onEdit(spot.id)} accessibilityRole="button" accessibilityLabel={`Edit ${spot.title}`}>
+                  <Icon name="pencil-outline" color={COLORS.accent} />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.icon} onPress={() => confirmDelete(spot)} accessibilityRole="button" accessibilityLabel={`Delete ${spot.title}`}>
+                  <Icon name="trash-can-outline" />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </>
+        )}
       </ScrollView>
     </View>
   );

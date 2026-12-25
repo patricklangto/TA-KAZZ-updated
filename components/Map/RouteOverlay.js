@@ -8,9 +8,9 @@ export const BACOLOD = { latitude: 10.6765, longitude: 122.9509, latitudeDelta: 
 
 const coord = ({ latitude, longitude }) => ({ latitude, longitude });
 
-// One plain pin where the user can ride from.
+// One plain pin where the user can ride from. Purple = shared by another user.
 export const PlacePin = ({ place, onPress }) => (
-  <Marker coordinate={coord(place)} pinColor="green" accessibilityLabel={place.name} onPress={onPress} />
+  <Marker coordinate={coord(place)} pinColor={place.isPublic ? 'purple' : 'green'} accessibilityLabel={place.name} onPress={onPress} />
 );
 
 // A ride: start (green), end (red), passing spots (orange), their names, and straight lines between them.

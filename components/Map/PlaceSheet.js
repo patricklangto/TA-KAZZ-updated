@@ -8,6 +8,7 @@ import SpotPhoto from '../SpotPhoto';
 
 // A spot: its picture and every Route Label that can be taken from it. The spot itself has no start
 // or end, those belong to each ride.
+// `place.isPublic`: another user shared it, so it can only be looked at.
 export default function PlaceSheet({ place, onClose, onOpen, onAdd, onNewLabel }) {
   const wide = useWindowDimensions().width >= WIDE;
   const photoOf = place.spots.find((s) => s.id === place.photoId);
@@ -20,14 +21,17 @@ export default function PlaceSheet({ place, onClose, onOpen, onAdd, onNewLabel }
         </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={styles.body}>
+        {place.isPublic && <Text style={styles.hint}>Shared by other users</Text>}
         {photoOf && <SpotPhoto spot={photoOf} />}
         <Text style={styles.hint}>What you can ride from here</Text>
         {place.rides.map((r) => (
-          <SpotCard key={r.id} route={r} atPlace onPress={() => onOpen(r)} onAdd={() => onAdd(r)} />
+          <SpotCard key={r.id} route={r} atPlace onPress={() => onOpen(r)} onAdd={place.isPublic ? null : () => onAdd(r)} />
         ))}
-        <TouchableOpacity style={styles.another} onPress={onNewLabel} accessibilityRole="button">
-          <Text style={styles.anotherText}>+ Add another route here</Text>
-        </TouchableOpacity>
+        {!place.isPublic && (
+          <TouchableOpacity style={styles.another} onPress={onNewLabel} accessibilityRole="button">
+            <Text style={styles.anotherText}>+ Add another route here</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </View>
   );

@@ -16,12 +16,16 @@ import Icon from './Icon';
 import { CATEGORIES, categoryOf, placeIcon } from '../constants/ganap';
 import ModeSwitch from './ModeSwitch';
 import { useRoutes } from '../context/RouteContext';
-import { boardingPoint, linePoints, nearestFirst, walkingRange } from '../utils/routes';
+import { boardingPoint, distanceKm, linePoints, nearestFirst, walkingRange } from '../utils/routes';
+import { publicPlaces } from '../utils/sharing';
+import { usePublicSpots } from '../utils/usePublic';
+import useWalking from '../utils/useWalking';
 import useMyLocation from '../utils/useMyLocation';
 import AddToCommute from './AddToCommute';
 import NearbySheet, { RANGES } from './Map/NearbySheet';
 import PlaceSheet from './Map/PlaceSheet';
 import WalkSheet from './Map/WalkSheet';
+import WalkingSheet from './Map/WalkingSheet';
 import { useWalks } from '../context/WalkContext';
 import { planWalk, placeAt, spotsOnWalk, walkLength, walkPlaces } from '../utils/walks';
 
@@ -95,11 +99,20 @@ export default function AppMap({ navigation }) {
   const goToMe = useRef(false); // the locate button was tapped before the position was known
   const [mode, setMode] = useState('commute'); // 'commute', 'walking' or 'ganap'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
-  const selectedRoute = places.flatMap((p) => p.rides).find((r) => r.id === selectedRouteId) ?? null;
+  const [showPublic, setShowPublic] = useState(false);
+  // Read around the user when it is turned on, and not again for every step they take
+  const [publicNear, setPublicNear] = useState(null);
+  const { spots: publicSpots, status: publicStatus } = usePublicSpots(showPublic ? publicNear : null);
+  const shared = useMemo(() => publicPlaces(publicSpots), [publicSpots]);
+  const togglePublic = () => { setPublicNear(here ?? BACOLOD); setShowPublic(!showPublic); };
+  const allPlaces = [...places, ...shared];
+  const selectedRoute = allPlaces.flatMap((p) => p.rides).find((r) => r.id === selectedRouteId) ?? null;
   const [selectedPlaceId, setSelectedPlaceId] = useState(null);
-  const selectedPlace = places.find((p) => p.id === selectedPlaceId) ?? null;
+  const selectedPlace = allPlaces.find((p) => p.id === selectedPlaceId) ?? null;
   const { walks, walksError } = useWalks();
   const walking = mode === 'walking';
+  const trip = useWalking(here);
+  const onWalk = walking ? trip.trip?.walk : null; // the walk the user is on now
   const walkFrom = useMemo(() => walkPlaces(walks, places), [walks, places]);
   const [walkPlaceId, setWalkPlaceId] = useState(null);
   const [walkId, setWalkId] = useState(null); // a saved walk
@@ -110,12 +123,12 @@ export default function AppMap({ navigation }) {
     const walk = walkPlace.walks.find((w) => placeAt(walkFrom, w.end) === place) ?? planWalk(walkPlace, place, places);
     return { place, walk, km: walkLength(walk) };
   }).sort((a, b) => a.km - b.km)), [walkPlace, walkFrom, places]);
-  const selectedWalk = walkPlace?.walks.find((w) => w.id === walkId) ?? goals.find((g) => g.place.id === goalId)?.walk ?? null;
+  const selectedWalk = onWalk ?? walkPlace?.walks.find((w) => w.id === walkId) ?? goals.find((g) => g.place.id === goalId)?.walk ?? null;
   const walkSpots = useMemo(() => (selectedWalk ? spotsOnWalk(selectedWalk, walkFrom) : []), [selectedWalk, walkFrom]);
   // Commute and Walking work the same: what was saved, and the places on the map to begin from
   const saved = walking ? walks : routes;
   const begins = walking ? walkFrom : places;
-  const selected = walking ? walkPlace : selectedRoute ?? selectedPlace;
+  const selected = walking ? onWalk ?? walkPlace : selectedRoute ?? selectedPlace;
   const browsing = mode !== 'ganap' && !selected;
   const showNearby = browsing && nearbyOpen && begins.length > 0;
   // The list and the pins show the same distance. Once the list is closed, that is only so for a
@@ -137,6 +150,9 @@ export default function AppMap({ navigation }) {
     setActiveFilter(null);
     setListSheetOpen(false);
   };
+
+  // Back to the walk after a restart, and to its review on arrival
+  useEffect(() => { if (trip.trip) switchMode('walking'); }, [!!trip.trip, trip.trip?.arrived]);
 
   const showPoints = (points, edgePadding) => {
     if (points.length === 1) {
@@ -269,6 +285,8 @@ export default function AppMap({ navigation }) {
   const notices = [
     routesError ? 'Your spots could not be loaded.'
       : !begins.length && (walking ? 'No spots yet. Add one under Commute, or add a walk here.' : 'No spots yet. Add the first place you ride from.'),
+    mode === 'commute' && publicStatus === 'error' && 'Public spots could not be loaded.',
+    mode === 'commute' && publicStatus === 'ready' && !shared.length && 'No public spots near you yet.',
     walking && walksError && 'Your walks could not be loaded.',
     locating && 'Finding your location… Tap Allow if you are asked.',
     locationStatus === 'off' && `Location is off, so the map shows ${begins.length ? 'your spots' : 'Bacolod'}, not where you are.`,
@@ -324,7 +342,10 @@ export default function AppMap({ navigation }) {
         {mode !== 'ganap' && !selectedRoute && !selectedWalk && nearby.map(({ item: p }) => (
           <PlacePin key={p.id} place={p} onPress={() => open(p)} />
         ))}
-        {selectedWalk && <RouteOverlay key={`${walkPlaceId} ${selectedWalk.id ?? goalId}`} route={selectedWalk} spots={walkSpots} walk />}
+        {mode === 'commute' && !selectedRoute && shared.filter((p) => !range || distanceKm(here, p) <= range).map((p) => (
+          <PlacePin key={p.id} place={p} onPress={() => open(p)} />
+        ))}
+        {selectedWalk && <RouteOverlay key={`${selectedWalk.start.name} ${selectedWalk.id ?? selectedWalk.end.name}`} route={selectedWalk} spots={walkSpots} walk />}
         {mode === 'commute' && selectedRoute && <RouteOverlay key={selectedRoute.id} route={selectedRoute} />}
 
         {mode === 'ganap' && visibleLocations.map((item) => (
@@ -334,12 +355,24 @@ export default function AppMap({ navigation }) {
 
       <ModeSwitch value={mode} onChange={switchMode} style={[styles.modeBar, wide && panelOpen && styles.modeBarBesidePanel]} />
 
+      {mode === 'commute' && browsing && (
+        <TouchableOpacity
+          style={[styles.publicBtn, wide && panelOpen && styles.modeBarBesidePanel, showPublic && { backgroundColor: COLORS.accent }]}
+          onPress={togglePublic}
+          accessibilityRole="button"
+          accessibilityState={{ selected: showPublic }}
+        >
+          <Icon name="account-group-outline" size={18} color={showPublic ? COLORS.black : COLORS.white} />
+          <Text style={[styles.smallBtnText, showPublic && { color: COLORS.black }]}>Public spots</Text>
+        </TouchableOpacity>
+      )}
+
       {/* Filter button bar */}
       {mode === 'ganap' && <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />}
       {mode === 'ganap' && loading && <ActivityIndicator style={styles.loading} size="large" color="#0A2416" />}
 
       {browsing && notices.length > 0 && (
-        <View style={[styles.notice, wide && panelOpen && styles.noticeBesidePanel]} pointerEvents="none">
+        <View style={[styles.notice, mode === 'commute' && { top: 128 }, wide && panelOpen && styles.noticeBesidePanel]} pointerEvents="none">
           {notices.map((text) => <Text key={text} style={styles.noticeText}>{text}</Text>)}
         </View>
       )}
@@ -432,7 +465,9 @@ export default function AppMap({ navigation }) {
         />
       )}
 
-      {walkPlace && (
+      {onWalk && <WalkingSheet trip={trip.trip} here={here} onArrive={trip.arrive} onStop={trip.stop} />}
+
+      {walkPlace && !onWalk && (
         <WalkSheet
           place={walkPlace}
           walk={selectedWalk}
@@ -441,6 +476,7 @@ export default function AppMap({ navigation }) {
           onClose={() => openWalkPlace(selectedWalk ? walkPlaceId : null)}
           onOpen={setWalkId}
           onGoal={setGoalId}
+          onStart={trip.start}
           onDeleted={() => openWalkPlace(null)}
           onEdit={(params) => navigation.navigate('WalkForm', params)}
         />
@@ -509,6 +545,7 @@ const styles = StyleSheet.create({
   loading: { position: 'absolute', top: '45%', alignSelf: 'center' },
   modeBar: { position: 'absolute', top: 16 },
   modeBarBesidePanel: { alignSelf: 'auto', right: 16 },
+  publicBtn: { position: 'absolute', top: 76, alignSelf: 'center', flexDirection: 'row', gap: 6, minHeight: 44, alignItems: 'center', backgroundColor: COLORS.bar, borderRadius: 22, paddingHorizontal: 14 },
   notice: {
     position: 'absolute', top: 80, alignSelf: 'center', maxWidth: '85%',
     backgroundColor: '#0A2416', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,

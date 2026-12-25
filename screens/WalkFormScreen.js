@@ -1,14 +1,14 @@
 // screens/WalkFormScreen.js
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Alert } from '../utils/alert';
 import Icon from '../components/Icon';
 import { SmallBtn, StopRow, formStyles as styles } from '../components/FormParts';
+import WalkReview from '../components/WalkReview';
 import RoutePickerMap from '../components/Map/RoutePickerMap';
 import { useWalks } from '../context/WalkContext';
-import { WALK_TAGS } from '../constants/walkTags';
-import { COLORS, WIDE } from '../constants/theme';
+import { WIDE } from '../constants/theme';
 import { saveProblem } from '../utils/routes';
 import { validateWalk } from '../utils/walks';
 
@@ -46,9 +46,6 @@ export default function WalkFormScreen({ navigation, route: { params } }) {
     [passing[i - 1], passing[i]] = [passing[i], passing[i - 1]];
     return { ...w, passing };
   });
-
-  // Tapping the chosen one again clears it, back to unknown
-  const setTag = (key, value) => setWalk((w) => ({ ...w, tags: { ...w.tags, [key]: w.tags[key] === value ? null : value } }));
 
   const save = async () => {
     const problem = validateWalk(walk);
@@ -119,28 +116,7 @@ export default function WalkFormScreen({ navigation, route: { params } }) {
               <Text style={styles.addText}>+ point on the way</Text>
             </TouchableOpacity>
 
-            <Text style={styles.heading}>What the road is like</Text>
-            <Text style={styles.hint}>Leave out what you don't know. Tap a tag again to clear it.</Text>
-            {WALK_TAGS.map(({ key, options }) => (
-              <View key={key} style={styles.row}>
-                {options.map(({ value, label, icon }) => {
-                  const active = walk.tags[key] === value;
-                  const color = active ? COLORS.black : COLORS.textLight;
-                  return (
-                    <TouchableOpacity
-                      key={value}
-                      style={[tagStyles.tag, active && tagStyles.active]}
-                      onPress={() => setTag(key, value)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                    >
-                      <Icon name={icon} size={18} color={color} />
-                      <Text style={[tagStyles.text, { color }]}>{label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            ))}
+            <WalkReview walk={walk} onChange={(change) => setWalk((w) => ({ ...w, ...change }))} />
 
             <TouchableOpacity style={styles.save} onPress={save} disabled={saving} accessibilityRole="button">
               <Text style={styles.saveText}>{saving ? 'Saving…' : 'Save'}</Text>
@@ -151,9 +127,3 @@ export default function WalkFormScreen({ navigation, route: { params } }) {
     </SafeAreaView>
   );
 }
-
-const tagStyles = StyleSheet.create({
-  tag: { flex: 1, minHeight: 44, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: COLORS.bgInput },
-  active: { backgroundColor: COLORS.accent },
-  text: { fontSize: 13, fontWeight: '600' },
-});
