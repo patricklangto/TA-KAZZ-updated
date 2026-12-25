@@ -2,8 +2,10 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, StatusBar, Alert, TextInput, Modal, Platform,
+  ScrollView, StatusBar, TextInput, Modal, Platform,
 } from 'react-native';
+import { Alert } from '../../utils/alert';
+import { CONTENT } from '../../constants/theme';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { usePlanner } from '../../context/PlannerContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -33,6 +35,24 @@ function DatePickerField({ label, date, onChange }) {
     if (Platform.OS === 'android') setShow(false);
     if (selectedDate) onChange(selectedDate);
   };
+
+  // The native date picker has no web version, so use the browser's.
+  if (Platform.OS === 'web') {
+    const iso = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+    return (
+      <View style={dp.wrapper}>
+        <Text style={dp.label}>{label}</Text>
+        <input
+          type="date"
+          aria-label={label}
+          min={iso(new Date())}
+          value={date ? iso(date) : ''}
+          onChange={(e) => onChange(e.target.value ? new Date(`${e.target.value}T00:00`) : null)}
+          style={{ font: '14px sans-serif', padding: 12, borderRadius: 8, border: `1px solid ${DARK3}`, background: DARK2, color: WHITE, colorScheme: 'dark' }}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={dp.wrapper}>
@@ -462,7 +482,7 @@ const s = StyleSheet.create({
   topBarTitle: { color: WHITE, fontSize: 16, fontWeight: '700', letterSpacing: 0.4 },
 
   scroll:        { flex: 1, backgroundColor: DARK },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 },
+  scrollContent: { ...CONTENT, paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 },
   sectionTitle:  {
     color: 'rgba(255,255,255,0.35)', fontSize: 11, fontWeight: '700',
     letterSpacing: 1.2, textTransform: 'uppercase',
@@ -550,7 +570,7 @@ const s = StyleSheet.create({
 
 const ms = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
-  card:    { backgroundColor: '#0e2d1c', borderRadius: 16, padding: 20, gap: 12, borderWidth: 1, borderColor: 'rgba(76,175,130,0.2)' },
+  card:    { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: '#0e2d1c', borderRadius: 16, padding: 20, gap: 12, borderWidth: 1, borderColor: 'rgba(76,175,130,0.2)' },
   title:   { color: WHITE, fontSize: 15, fontWeight: '700', marginBottom: 4 },
   input:   { backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, color: WHITE, fontSize: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   row:     { flexDirection: 'row', gap: 10, marginTop: 4 },

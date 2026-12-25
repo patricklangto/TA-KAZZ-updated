@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   placeholder: { color: COLORS.textMuted },
   arrow: { color: COLORS.textLight, marginLeft: 6 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 32 },
-  card: { backgroundColor: COLORS.bgDeep, borderRadius: 14, maxHeight: '70%', paddingVertical: 6 },
+  card: { backgroundColor: COLORS.bgDeep, borderRadius: 14, maxHeight: '70%', paddingVertical: 6, width: '100%', maxWidth: 420, alignSelf: 'center' },
   option: { paddingHorizontal: 18, paddingVertical: 14 },
   optionText: { color: COLORS.white, fontSize: 15 },
   optionActive: { color: COLORS.accent, fontWeight: '700' },

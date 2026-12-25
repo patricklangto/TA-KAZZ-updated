@@ -1,6 +1,6 @@
 // components/Map/RouteOverlay.js
 import React from 'react';
-import { Marker, Polyline } from 'react-native-maps';
+import { Marker, Polyline } from './maps';
 import { destination, hasPin, linePoints } from '../../utils/routes';
 
 export const BACOLOD = { latitude: 10.6765, longitude: 122.9509, latitudeDelta: 0.06, longitudeDelta: 0.06 };

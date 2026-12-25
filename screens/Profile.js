@@ -2,8 +2,9 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
- ScrollView, StatusBar, Alert,
-} from 'react-native';
+ ScrollView, StatusBar, } from 'react-native';
+import { Alert } from '../utils/alert';
+import { CONTENT } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useSave } from '../context/SaveContext';
 import { usePlanner } from '../context/PlannerContext';
@@ -286,7 +287,7 @@ const styles = StyleSheet.create({
   editBtnText: { color: ACCENT, fontSize: 14, fontWeight: '700' },
 
   scroll: { flex: 1, backgroundColor: DARK },
-  scrollContent: { paddingBottom: 24 },
+  scrollContent: { ...CONTENT, paddingBottom: 24 },
 
   heroCard: {
     backgroundColor: DARK2, marginHorizontal: 16, marginTop: 20,

@@ -1,7 +1,7 @@
 // components/Map/RoutePickerMap.js
 import React, { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
-import MapView from 'react-native-maps';
+import MapView from './maps';
 import * as Location from 'expo-location';
 import RouteOverlay, { BACOLOD } from './RouteOverlay';
 import { linePoints } from '../../utils/routes';

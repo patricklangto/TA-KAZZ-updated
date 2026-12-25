@@ -161,6 +161,8 @@ const sheetStyles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
+    maxWidth: 560,
+    marginHorizontal: 'auto',
     backgroundColor: '#0D2B1A',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

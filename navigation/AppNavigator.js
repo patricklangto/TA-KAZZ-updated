@@ -16,10 +16,14 @@ import Save from '../screens/Tabbar/Save';
 import RouteForm from '../screens/RouteFormScreen';
 const Stack = createStackNavigator();
 
+// cardStyle: on web, screens otherwise grow past the window instead of scrolling inside it,
+// which pushes top bars and the map out of view.
+const SCREEN_OPTIONS = { headerShown: false, cardStyle: { flex: 1 } };
+
 // ── Unauthenticated screens (Landing → Login → SignUp) ──
 function AuthStack() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={SCREEN_OPTIONS}>
       <Stack.Screen name="Landing" component={LandingScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="SignUp" component={SignUpScreen} />
@@ -30,7 +34,7 @@ function AuthStack() {
 // ── Authenticated screens ──
 function AppStack() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={SCREEN_OPTIONS}>
       <Stack.Screen name="Home" component={HomeScreen} />
       <Stack.Screen name="Profile" component={Profile}/>
       <Stack.Screen name="Edit" component={Edit}/>

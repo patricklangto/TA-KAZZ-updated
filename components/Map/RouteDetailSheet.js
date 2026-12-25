@@ -1,13 +1,18 @@
 // components/Map/RouteDetailSheet.js
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert } from '../../utils/alert';
 import { useRoutes } from '../../context/RouteContext';
-import { COLORS } from '../../constants/theme';
+import { COLORS, WIDE } from '../../constants/theme';
 import { COMMUTERS, destination, fareFor, priceRange, transportsOf } from '../../utils/routes';
 
-// Covers the lower part of the map only, so the start-to-end line stays visible above it.
+export const PANEL_WIDTH = 380;
+
+// Covers the lower part of the map only, so the start-to-end line stays visible above it. On wide
+// windows it is a panel on the left.
 export default function RouteDetailSheet({ route, onClose, onEdit }) {
   const { setDrop, deleteRoute, getPhoto } = useRoutes();
+  const wide = useWindowDimensions().width >= WIDE;
   const [photo, setPhoto] = useState(null);
   const [fullPhoto, setFullPhoto] = useState(false);
 
@@ -37,7 +42,7 @@ export default function RouteDetailSheet({ route, onClose, onEdit }) {
   const stops = [...route.passing, ...(route.end ? [{ ...route.end, id: null }] : [])];
 
   return (
-    <View style={styles.sheet}>
+    <View style={[styles.sheet, wide && styles.panel]}>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{route.title}</Text>
@@ -120,6 +125,7 @@ const styles = StyleSheet.create({
     position: 'absolute', left: 0, right: 0, bottom: 0, height: '58%', backgroundColor: COLORS.bgDeep,
     borderTopLeftRadius: 20, borderTopRightRadius: 20, elevation: 12,
   },
+  panel: { right: 'auto', top: 0, height: 'auto', width: PANEL_WIDTH, borderTopLeftRadius: 0 },
   header: { flexDirection: 'row', paddingLeft: 18, paddingTop: 14 },
   title: { color: COLORS.white, fontSize: 19, fontWeight: '700' },
   label: { color: COLORS.accent, fontSize: 14, fontWeight: '600', marginTop: 2 },

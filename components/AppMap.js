@@ -1,14 +1,15 @@
 // components/AppMap.js
 import React, { useEffect, useState, useRef } from 'react';
-import MapView, { Marker } from 'react-native-maps';
-import { StyleSheet, View, Text, ActivityIndicator, Image, TouchableOpacity, ScrollView } from 'react-native';
+import MapView, { Marker } from './Map/maps';
+import { StyleSheet, View, Text, ActivityIndicator, Image, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebaseconfig';
 import LocationBottomSheet from './Map/Locationbottomsheet';
 import LocationListSheet from './Map/LocationListSheet';
 import RouteOverlay, { BACOLOD } from './Map/RouteOverlay';
-import RouteDetailSheet from './Map/RouteDetailSheet';
+import RouteDetailSheet, { PANEL_WIDTH } from './Map/RouteDetailSheet';
+import { WIDE } from '../constants/theme';
 import { useRoutes } from '../context/RouteContext';
 import { linePoints } from '../utils/routes';
 
@@ -97,6 +98,7 @@ export default function AppMap({ navigation }) {
   const [listSheetOpen, setListSheetOpen]       = useState(false);
   const mapRef = useRef(null);
   const mapHeight = useRef(0);
+  const wide = useWindowDimensions().width >= WIDE;
   const { routes, routesError } = useRoutes();
   const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
@@ -110,21 +112,33 @@ export default function AppMap({ navigation }) {
     setListSheetOpen(false);
   };
 
-  // Show the whole selected line above the details sheet
-  useEffect(() => {
-    if (!selectedRoute) return;
-    const points = linePoints(selectedRoute).map(({ latitude, longitude }) => ({ latitude, longitude }));
+  const showPoints = (points, edgePadding) => {
     if (points.length === 1) {
-      // Centre a little south of the pin so it isn't hidden by the sheet
+      // Fitting a single point would zoom all the way in. Centre a little south of the pin so the
+      // details sheet doesn't hide it.
       mapRef.current?.animateToRegion(
         { latitude: points[0].latitude - 0.004, longitude: points[0].longitude, latitudeDelta: 0.015, longitudeDelta: 0.015 }, 600
       );
-    } else {
-      mapRef.current?.fitToCoordinates(points, {
-        edgePadding: { top: 90, right: 50, bottom: mapHeight.current * 0.58 + 30, left: 50 }, animated: true,
-      });
+    } else if (points.length) {
+      mapRef.current?.fitToCoordinates(
+        points.map(({ latitude, longitude }) => ({ latitude, longitude })), { edgePadding, animated: true }
+      );
     }
-  }, [selectedRoute]);
+  };
+
+  // Show every spot when they load and after one is added or deleted
+  useEffect(() => {
+    if (mode !== 'commute' || selectedRoute) return;
+    showPoints(routes.flatMap(linePoints), { top: 130, right: 60, bottom: 160, left: 60 });
+  }, [mode, routes.length]);
+
+  // Show the whole selected line beside or above the details sheet
+  useEffect(() => {
+    if (!selectedRoute) return;
+    showPoints(linePoints(selectedRoute), wide
+      ? { top: 130, right: 60, bottom: 60, left: PANEL_WIDTH + 60 }
+      : { top: 130, right: 50, bottom: mapHeight.current * 0.58 + 20, left: 50 });
+  }, [selectedRoute, wide]);
 
   // Hiking places are spread over Negros, so zoom out to them when that section opens
   useEffect(() => {
@@ -252,7 +266,7 @@ export default function AppMap({ navigation }) {
     : [];
 
   return (
-    <View style={styles.container} onLayout={(e) => { mapHeight.current = e.nativeEvent.layout.height; }}>
+    <View style={styles.container} onLayout={(e) => { mapHeight.current = e.nativeEvent.layout.height || mapHeight.current; }}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
@@ -291,7 +305,7 @@ export default function AppMap({ navigation }) {
       </MapView>
 
       {/* Commute | Hiking */}
-      <View style={styles.modeBar}>
+      <View style={[styles.modeBar, wide && selectedRoute && styles.modeBarBesidePanel]}>
         {[['commute', '🚌 Commute'], ['hiking', '🥾 Hiking']].map(([key, label]) => (
           <TouchableOpacity
             key={key}
@@ -405,7 +419,7 @@ const userPinStyles = StyleSheet.create({
 const filterStyles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    top: 68,
+    top: 76,
     left: 0,
     right: 0,
   },
@@ -447,15 +461,16 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   loading: { position: 'absolute', top: '45%', alignSelf: 'center' },
   modeBar: {
-    position: 'absolute', top: 12, alignSelf: 'center', flexDirection: 'row',
+    position: 'absolute', top: 20, alignSelf: 'center', flexDirection: 'row',
     backgroundColor: '#0A2416', borderRadius: 24, padding: 4, elevation: 4,
   },
+  modeBarBesidePanel: { alignSelf: 'auto', right: 16 },
   modeBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 20 },
   modeBtnActive: { backgroundColor: '#f0a500' },
   modeText: { color: '#a0c4b0', fontSize: 14, fontWeight: '600' },
   modeTextActive: { color: '#000' },
   notice: {
-    position: 'absolute', top: 72, alignSelf: 'center', maxWidth: '85%',
+    position: 'absolute', top: 80, alignSelf: 'center', maxWidth: '85%',
     backgroundColor: '#0A2416', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,
   },
   noticeText: { color: '#fff', fontSize: 13, textAlign: 'center' },

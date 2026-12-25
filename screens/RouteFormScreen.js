@@ -1,15 +1,17 @@
 // screens/RouteFormScreen.js
 import React, { useState } from 'react';
 import {
-  Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  useWindowDimensions,
 } from 'react-native';
+import { Alert } from '../utils/alert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import Dropdown from '../components/Dropdown';
 import RoutePickerMap from '../components/Map/RoutePickerMap';
 import { useRoutes } from '../context/RouteContext';
-import { COLORS } from '../constants/theme';
+import { COLORS, WIDE } from '../constants/theme';
 import {
   COMMUTERS, TRANSPORTS, destination, fareKey, hasPin, labelsOf, makeLabel, matchLabel, parseAmount,
   transportsOf, validateRoute,
@@ -63,6 +65,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
   const [target, setTarget] = useState(null); // 'start', 'end' or a passing spot id: what a map tap places
   const [newLabel, setNewLabel] = useState(null); // [from, to] while creating a label
   const [photo, setPhoto] = useState(null); // base64 of a newly picked photo
+  const wide = useWindowDimensions().width >= WIDE;
   const [saving, setSaving] = useState(false);
 
   // key: 'start', 'end' or a passing spot id
@@ -166,7 +169,8 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.map}>
+      <View style={[{ flex: 1 }, wide && { flexDirection: 'row-reverse' }]}>
+      <View style={wide ? styles.mapWide : styles.map}>
         <RoutePickerMap route={route} onPick={pick} />
         {target && (
           <View style={styles.banner} pointerEvents="none">
@@ -175,7 +179,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
         )}
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={wide ? styles.formWide : { flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text style={styles.heading}>Spot title</Text>
           <TextInput
@@ -286,6 +290,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -298,6 +303,8 @@ const styles = StyleSheet.create({
   back: { color: COLORS.textLight, fontSize: 15 },
   save: { color: COLORS.accent, fontSize: 16, fontWeight: '700' },
   map: { height: '34%', overflow: 'hidden', backgroundColor: COLORS.bgInput },
+  mapWide: { flex: 1, overflow: 'hidden', backgroundColor: COLORS.bgInput },
+  formWide: { width: 440 },
   banner: { position: 'absolute', top: 10, alignSelf: 'center', backgroundColor: COLORS.accent, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 7 },
   bannerText: { color: COLORS.black, fontWeight: '700', fontSize: 13 },
   body: { padding: 16, paddingBottom: 48, gap: 8 },

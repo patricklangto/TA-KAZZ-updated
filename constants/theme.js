@@ -1,4 +1,9 @@
 // constants/theme.js
+// From this window width, tablets and desktops get side-by-side layouts.
+export const WIDE = 768;
+// Keeps lists and forms readable on wide windows. Phones are narrower, so nothing changes there.
+export const CONTENT = { width: '100%', maxWidth: 720, alignSelf: 'center' };
+
 export const COLORS = {
   bgDeep: '#0d2b1e',     // Main bg
   bgInput: '#1a4530',    // Input fields container bg

@@ -2,8 +2,9 @@
 import React from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, StatusBar, Alert,
-} from 'react-native';
+  ScrollView, StatusBar, } from 'react-native';
+import { Alert } from '../../utils/alert';
+import { CONTENT } from '../../constants/theme';
 import { useSave } from '../../context/SaveContext';
 import { usePlanner } from '../../context/PlannerContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
   topBarTitle: { color: WHITE, fontSize: 16, fontWeight: '700', letterSpacing: 0.4 },
 
   scroll: { flex: 1, backgroundColor: DARK },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 },
+  scrollContent: { ...CONTENT, paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 },
   sectionTitle: {
     color: 'rgba(255,255,255,0.35)', fontSize: 11, fontWeight: '700',
     letterSpacing: 1.2, textTransform: 'uppercase',

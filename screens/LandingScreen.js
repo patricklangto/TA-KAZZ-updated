@@ -314,6 +314,7 @@ const styles = StyleSheet.create({
   },
   statCard: {
     width: '47%',
+    flexGrow: 1,
     backgroundColor: DARK2,
     borderRadius: 10,
     paddingVertical: 14,

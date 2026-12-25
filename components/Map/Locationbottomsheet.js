@@ -353,6 +353,8 @@ const ss = StyleSheet.create({
   sheet: {
     position: 'absolute',
     bottom: 0, left: 0, right: 0,
+    maxWidth: 560,
+    marginHorizontal: 'auto',
     backgroundColor: '#0A2416',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
