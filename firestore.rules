@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /locations/{locationId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Saved destinations subcollection
+      match /saved/{locationId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Trips subcollection
+      match /trips/{tripId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Visited
+      match /visited/{tripId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Commute spots and routes
+      match /routes/{routeId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Landmark photos of commute spots
+      match /routePhotos/{routeId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // What users share. Its id begins with the id of the user who shared it, so nobody else can change it.
+    function isOwner(id) {
+      return request.auth != null && id.split('_')[0] == request.auth.uid;
+    }
+    function isText(value, most) {
+      return value is string && value.size() <= most;
+    }
+
+    // Spots and routes made public
+    match /publicSpots/{spotId} {
+      allow read: if request.auth != null;
+      allow delete: if isOwner(spotId);
+      allow create, update: if isOwner(spotId)
+        && request.resource.data.keys().hasOnly(['by', 'title', 'label', 'before', 'start', 'end', 'passing', 'fares', 'cell', 'updatedAt'])
+        && request.resource.data.by == request.auth.uid
+        && isText(request.resource.data.title, 100)
+        && isText(request.resource.data.label, 100)
+        && isText(request.resource.data.cell, 30)
+        && isText(request.resource.data.updatedAt, 30)
+        && request.resource.data.before is list && request.resource.data.before.size() <= 100
+        && request.resource.data.passing is list && request.resource.data.passing.size() <= 100
+        && request.resource.data.fares is map;
+
+      // One vote per user, and none on your own spot
+      match /votes/{userId} {
+        allow read: if request.auth != null;
+        allow delete: if request.auth != null && request.auth.uid == userId;
+        allow create, update: if request.auth != null && request.auth.uid == userId
+          && !isOwner(spotId)
+          && exists(/databases/$(database)/documents/publicSpots/$(spotId))
+          && request.resource.data.keys().hasOnly(['reliable'])
+          && request.resource.data.reliable is bool;
+      }
+    }
+
+    // Reviews of walks that users share
+    match /walkReviews/{reviewId} {
+      allow read: if request.auth != null;
+      allow delete: if isOwner(reviewId);
+      allow create, update: if isOwner(reviewId)
+        && request.resource.data.keys().hasOnly(['by', 'start', 'end', 'passing', 'tags', 'note', 'cells', 'updatedAt'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.start is map
+        && request.resource.data.end is map
+        && request.resource.data.passing is list && request.resource.data.passing.size() <= 100
+        && request.resource.data.tags is map
+        && isText(request.resource.data.note, 300)
+        && isText(request.resource.data.updatedAt, 30)
+        && request.resource.data.cells is list && request.resource.data.cells.size() <= 30;
+    }
+  }
+}

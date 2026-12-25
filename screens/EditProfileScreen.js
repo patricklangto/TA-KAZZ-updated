@@ -3,9 +3,10 @@ import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   ScrollView, StatusBar,
-  TextInput, ActivityIndicator, Alert,
-  KeyboardAvoidingView, Platform,
+  TextInput, ActivityIndicator,   KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { Alert } from '../utils/alert';
+import { CONTENT } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../config/firebaseconfig';
@@ -148,7 +149,7 @@ export default function EditProfileScreen({ navigation }) {
             {/* Read-only fields note */}
             <View style={styles.readonlyNote}>
               <Text style={styles.readonlyNoteText}>
-                🔒  Email and password can be changed in Privacy & Security settings.
+                Email and password can be changed in Privacy & Security settings.
               </Text>
             </View>
 
@@ -180,7 +181,7 @@ const styles = StyleSheet.create({
   saveText: { color: DARKEST, fontSize: 14, fontWeight: '800' },
 
   scroll:        { flex: 1, backgroundColor: DARK },
-  scrollContent: { paddingBottom: 48 },
+  scrollContent: { ...CONTENT, paddingBottom: 48 },
 
   avatarSection: {
     alignItems: 'center', paddingTop: 28, paddingBottom: 20,

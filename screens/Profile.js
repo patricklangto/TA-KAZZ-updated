@@ -2,8 +2,11 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
- ScrollView, StatusBar, Alert,
-} from 'react-native';
+ ScrollView, StatusBar, } from 'react-native';
+import { Alert } from '../utils/alert';
+import { CONTENT } from '../constants/theme';
+import Icon from '../components/Icon';
+import { placeIcon } from '../constants/ganap';
 import { useAuth } from '../context/AuthContext';
 import { useSave } from '../context/SaveContext';
 import { usePlanner } from '../context/PlannerContext';
@@ -31,21 +34,12 @@ function formatJoined(timestamp) {
   return 'Member since ' + date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 }
 
-// ── Type emoji map ────────────────────────────────────────────────────────────
-const TYPE_EMOJI = {
-  mountain: '🏔️',
-  falls:    '💧',
-  campsite: '⛺',
-  farm:     '🌾',
-  default:  '📍',
-};
-
 // ── Empty-state ───────────────────────────────────────────────────────────────
 function EmptySection({ label }) {
-  const ICONS = { visited: '🗺️', saved: '🔖', planned: '📋' };
+  const ICONS = { visited: 'map-outline', saved: 'bookmark-outline', planned: 'clipboard-text-outline' };
   return (
     <View style={styles.emptyBox}>
-      <Text style={styles.emptyIcon}>{ICONS[label] ?? '📂'}</Text>
+      <Icon name={ICONS[label]} size={32} style={{ marginBottom: 10 }} />
       <Text style={styles.emptyTitle}>No {label} destinations yet</Text>
       <Text style={styles.emptySubtitle}>
         {label === 'visited'
@@ -60,18 +54,15 @@ function EmptySection({ label }) {
 
 // ── Destination card ──────────────────────────────────────────────────────────
 function DestinationCard({ item, badge }) {
-  const typeKey = item.type?.toLowerCase();
-  const emoji   = TYPE_EMOJI[typeKey] || TYPE_EMOJI.default;
-
   return (
     <View style={styles.destCard}>
       <View style={styles.destCardHeader}>
-        <Text style={styles.destCardEmoji}>{emoji}</Text>
+        <Icon name={placeIcon(item.type)} size={22} />
         <View style={{ flex: 1 }}>
           <Text style={styles.destCardName}>{item.name || item.destination}</Text>
           {(item.locationLabel || item.location) ? (
             <Text style={styles.destCardLocation}>
-              📍 {item.locationLabel || item.location}
+              {item.locationLabel || item.location}
             </Text>
           ) : null}
         </View>
@@ -83,9 +74,9 @@ function DestinationCard({ item, badge }) {
       </View>
       {(item.difficulty || item.elevation) ? (
         <Text style={styles.destCardMeta}>
-          {item.elevation  ? `🏔️ ${item.elevation}`   : ''}
+          {item.elevation || ''}
           {item.elevation && item.difficulty ? '  ·  ' : ''}
-          {item.difficulty ? `🎯 ${item.difficulty}` : ''}
+          {item.difficulty || ''}
         </Text>
       ) : null}
     </View>
@@ -126,7 +117,7 @@ export default function Profile({ navigation }) {
       {/* ── TOP BAR ── */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.navigate('Home')} activeOpacity={0.75}>
-          <Text style={styles.backArrow}>←</Text>
+          <Icon name="arrow-left" color={GREEN} />
           <Text style={styles.backLabel}>Back</Text>
         </TouchableOpacity>
         <Text style={styles.topBarTitle}>Profile</Text>
@@ -163,7 +154,7 @@ export default function Profile({ navigation }) {
 
           {joinedText ? (
             <View style={styles.metaRow}>
-              <Text style={styles.metaItem}>🗓 {joinedText}</Text>
+              <Text style={styles.metaItem}>{joinedText}</Text>
             </View>
           ) : null}
         </View>
@@ -206,7 +197,7 @@ export default function Profile({ navigation }) {
                   <DestinationCard
                     key={item.id}
                     item={item}
-                    badge={{ label: '✓ Visited', color: '#4CAF82', bg: 'rgba(76,175,130,0.12)', border: 'rgba(76,175,130,0.3)' }}
+                    badge={{ label: 'Visited', color: '#4CAF82', bg: 'rgba(76,175,130,0.12)', border: 'rgba(76,175,130,0.3)' }}
                   />
                 ))
               : <EmptySection label="visited" />
@@ -217,7 +208,7 @@ export default function Profile({ navigation }) {
                   <DestinationCard
                     key={item.id}
                     item={item}
-                    badge={{ label: '🔖 Saved', color: '#f0a500', bg: 'rgba(240,165,0,0.10)', border: 'rgba(240,165,0,0.3)' }}
+                    badge={{ label: 'Saved', color: '#f0a500', bg: 'rgba(240,165,0,0.10)', border: 'rgba(240,165,0,0.3)' }}
                   />
                 ))
               : <EmptySection label="saved" />
@@ -230,8 +221,8 @@ export default function Profile({ navigation }) {
                     item={{ ...item, name: item.destination }}
                     badge={
                       item.status === 'completed'
-                        ? { label: '✓ Done',     color: '#4CAF82', bg: 'rgba(76,175,130,0.12)',  border: 'rgba(76,175,130,0.3)'  }
-                        : { label: '📋 Upcoming', color: '#f0a500', bg: 'rgba(240,165,0,0.10)',   border: 'rgba(240,165,0,0.3)'   }
+                        ? { label: 'Done', color: '#4CAF82', bg: 'rgba(76,175,130,0.12)',  border: 'rgba(76,175,130,0.3)'  }
+                        : { label: 'Upcoming', color: '#f0a500', bg: 'rgba(240,165,0,0.10)',   border: 'rgba(240,165,0,0.3)'   }
                     }
                   />
                 ))
@@ -243,17 +234,17 @@ export default function Profile({ navigation }) {
         <View style={styles.settingsSection}>
           <Text style={styles.settingsSectionTitle}>Account</Text>
           {[
-            { icon: '📧', label: 'Email',              value: email },
-            { icon: '🔒', label: 'Privacy & Security', value: '' },
-            { icon: '🔔', label: 'Notifications',      value: '' },
-            { icon: '📤', label: 'Share Profile',      value: '' },
+            { icon: 'email-outline', label: 'Email',              value: email },
+            { icon: 'lock-outline', label: 'Privacy & Security', value: '' },
+            { icon: 'bell-outline', label: 'Notifications',      value: '' },
+            { icon: 'share-variant-outline', label: 'Share Profile',      value: '' },
           ].map((item) => (
             <TouchableOpacity key={item.label} style={styles.settingsRow} activeOpacity={0.75}>
-              <Text style={styles.settingsIcon}>{item.icon}</Text>
+              <Icon name={item.icon} style={{ marginRight: 12 }} />
               <Text style={styles.settingsLabel}>{item.label}</Text>
               {item.value
                 ? <Text style={styles.settingsValue} numberOfLines={1}>{item.value}</Text>
-                : <Text style={styles.settingsChevron}>›</Text>}
+                : <Icon name="chevron-right" />}
             </TouchableOpacity>
           ))}
         </View>
@@ -279,14 +270,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)',
   },
   backBtn:   { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 56 },
-  backArrow: { color: GREEN, fontSize: 20, fontWeight: '600', lineHeight: 22 },
   backLabel: { color: GREEN, fontSize: 14, fontWeight: '600' },
   topBarTitle: { color: WHITE, fontSize: 16, fontWeight: '700', letterSpacing: 0.4 },
   editBtn:   { minWidth: 56, alignItems: 'flex-end' },
   editBtnText: { color: ACCENT, fontSize: 14, fontWeight: '700' },
 
   scroll: { flex: 1, backgroundColor: DARK },
-  scrollContent: { paddingBottom: 24 },
+  scrollContent: { ...CONTENT, paddingBottom: 24 },
 
   heroCard: {
     backgroundColor: DARK2, marginHorizontal: 16, marginTop: 20,
@@ -343,7 +333,6 @@ const styles = StyleSheet.create({
     backgroundColor: DARK2, borderRadius: 14,
     borderWidth: 1, borderColor: 'rgba(76,175,130,0.08)', borderStyle: 'dashed',
   },
-  emptyIcon:     { fontSize: 32, marginBottom: 10 },
   emptyTitle:    { color: WHITE, fontSize: 14, fontWeight: '700', marginBottom: 6, textAlign: 'center' },
   emptySubtitle: { color: GREENLT, fontSize: 11, lineHeight: 17, textAlign: 'center' },
 
@@ -353,7 +342,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(76,175,130,0.12)',
   },
   destCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  destCardEmoji:  { fontSize: 22 },
   destCardName:   { color: WHITE, fontSize: 14, fontWeight: '700' },
   destCardLocation: { color: GREENLT, fontSize: 11, marginTop: 2 },
   destCardMeta: {
@@ -376,10 +364,8 @@ const styles = StyleSheet.create({
     borderRadius: 10, paddingHorizontal: 14, paddingVertical: 14, marginBottom: 8,
     borderWidth: 1, borderColor: 'rgba(76,175,130,0.08)',
   },
-  settingsIcon:    { fontSize: 16, marginRight: 12, width: 24, textAlign: 'center' },
   settingsLabel:   { flex: 1, color: WHITE, fontSize: 14, fontWeight: '500' },
   settingsValue:   { color: GREENLT, fontSize: 11, maxWidth: 160, textAlign: 'right' },
-  settingsChevron: { color: 'rgba(255,255,255,0.25)', fontSize: 20, lineHeight: 22 },
 
   logoutBtn: {
     marginHorizontal: 16, marginTop: 12, borderRadius: 10,

@@ -5,20 +5,13 @@ import {
   Image, Animated, Dimensions, TouchableWithoutFeedback,
   ScrollView, Clipboard,
 } from 'react-native';
+import Icon from '../Icon';
+import { categoryOf, placeIcon } from '../../constants/ganap';
 import { useSave } from '../../context/SaveContext';
 import { usePlanner } from '../../context/PlannerContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const PLACEHOLDER = 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&q=80';
-
-// ── Type config ────────────────────────────────────────────────────────
-const TYPE_CONFIG = {
-  mountain: { icon: '⛰️', color: '#4CAF82', bg: '#1a3d2a' },
-  falls:    { icon: '💧', color: '#2196F3', bg: '#0d2535' },
-  campsite: { icon: '⛺', color: '#FF9800', bg: '#2e1e05' },
-  farm:     { icon: '🌿', color: '#8BC34A', bg: '#1e2e0d' },
-  default:  { icon: '📍', color: '#4CAF82', bg: '#1a3d2a' },
-};
 
 // ── Difficulty config ──────────────────────────────────────────────────
 const DIFF_CONFIG = {
@@ -108,8 +101,8 @@ function BookmarkButton({ location }) {
 
   return (
     <Animated.View style={[ss.bookmarkBtn, { transform: [{ scale }] }]}>
-      <TouchableOpacity onPress={handlePress} activeOpacity={0.8} style={ss.bookmarkInner}>
-        <Text style={ss.bookmarkIcon}>{saved ? '🔖' : '🏷️'}</Text>
+      <TouchableOpacity onPress={handlePress} activeOpacity={0.8} style={ss.bookmarkInner} accessibilityRole="button" accessibilityLabel={saved ? 'Remove from saved places' : 'Save this place'}>
+        <Icon name={saved ? 'bookmark' : 'bookmark-outline'} color={saved ? '#f0a500' : '#fff'} />
       </TouchableOpacity>
     </Animated.View>
   );
@@ -122,8 +115,7 @@ export default function LocationBottomSheet({ location, onClose, navigation }) {
   const [copied, setCopied] = useState(false);
   const { createTrip } = usePlanner();
 
-  const type   = location?.type?.toLowerCase();
-  const config = TYPE_CONFIG[type] || TYPE_CONFIG.default;
+  const category = categoryOf(location?.type);
   const diff   = DIFF_CONFIG[location?.difficulty?.toLowerCase()] || null;
 
   // Slide up when location is set
@@ -193,10 +185,10 @@ const handlePlanTrip = async () => {
             resizeMode="cover"
           />
           {/* Type badge */}
-          <View style={[ss.badge, { backgroundColor: config.bg, borderColor: config.color }]}>
-            <Text style={ss.badgeIcon}>{config.icon}</Text>
-            <Text style={[ss.badgeText, { color: config.color }]}>
-              {type?.charAt(0).toUpperCase() + type?.slice(1)}
+          <View style={[ss.badge, { backgroundColor: '#0d2b1e', borderColor: category.color }]}>
+            <Icon name={placeIcon(location.type)} size={14} color={category.color} />
+            <Text style={[ss.badgeText, { color: category.color }]}>
+              {category.label}
             </Text>
           </View>
 
@@ -204,8 +196,8 @@ const handlePlanTrip = async () => {
           <BookmarkButton location={location} />
 
           {/* Close */}
-          <TouchableOpacity style={ss.closeBtn} onPress={handleClose}>
-            <Text style={ss.closeBtnText}>✕</Text>
+          <TouchableOpacity style={ss.closeBtn} onPress={handleClose} accessibilityRole="button" accessibilityLabel="Close">
+            <Icon name="close" color="#fff" />
           </TouchableOpacity>
         </View>
 
@@ -224,7 +216,7 @@ const handlePlanTrip = async () => {
 
           {/* Location line */}
           {location.locationLabel ? (
-            <Text style={ss.locationLine}>📍 {location.locationLabel}</Text>
+            <Text style={ss.locationLine}>{location.locationLabel}</Text>
           ) : null}
 
           {/* Stats row: difficulty · elevation · distance */}
@@ -236,12 +228,12 @@ const handlePlanTrip = async () => {
             ) : null}
             {location.elevation ? (
               <View style={ss.statPill}>
-                <Text style={ss.statPillText}>🏔 {location.elevation}</Text>
+                <Text style={ss.statPillText}>{location.elevation}</Text>
               </View>
             ) : null}
             {location.distance ? (
               <View style={ss.statPill}>
-                <Text style={ss.statPillText}>📏 {location.distance}</Text>
+                <Text style={ss.statPillText}>{location.distance}</Text>
               </View>
             ) : null}
           </View>
@@ -256,7 +248,7 @@ const handlePlanTrip = async () => {
               style={[ss.copyBtn, copied && ss.copyBtnDone]}
               onPress={handleCopyCoords}
             >
-              <Text style={ss.copyBtnText}>{copied ? '✓ Copied' : '⎘ Copy'}</Text>
+              <Text style={ss.copyBtnText}>{copied ? 'Copied' : 'Copy'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -322,7 +314,7 @@ const handlePlanTrip = async () => {
               onPress={handlePlanTrip}
               activeOpacity={0.85}
             >
-              <Text style={ss.planBtnText}>📋  Plan a Trip Here</Text>
+              <Text style={ss.planBtnText}>Plan a Trip Here</Text>
             </TouchableOpacity>
           </View>
 
@@ -353,6 +345,8 @@ const ss = StyleSheet.create({
   sheet: {
     position: 'absolute',
     bottom: 0, left: 0, right: 0,
+    maxWidth: 560,
+    marginHorizontal: 'auto',
     backgroundColor: '#0A2416',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -380,7 +374,6 @@ const ss = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: 20, borderWidth: 1,
   },
-  badgeIcon: { fontSize: 12 },
   badgeText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
 
   // Bookmark
@@ -394,15 +387,13 @@ const ss = StyleSheet.create({
     width: 36, height: 36, borderRadius: 18,
     justifyContent: 'center', alignItems: 'center',
   },
-  bookmarkIcon: { fontSize: 17 },
 
   closeBtn: {
     position: 'absolute', top: 10, right: 12,
-    width: 30, height: 30, borderRadius: 15,
+    width: 36, height: 36, borderRadius: 18,
     backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'center', alignItems: 'center',
   },
-  closeBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
 
   // Scroll
   scroll: { flex: 1 },
