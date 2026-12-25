@@ -1,7 +1,7 @@
 // components/RideNow.js
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS, CONTENT, rideColor } from '../constants/theme';
+import { COLORS, CONTENT } from '../constants/theme';
 import Icon from './Icon';
 import { destination, distanceKm, totalFares, transportsOf } from '../utils/routes';
 
@@ -15,7 +15,12 @@ const Fares = ({ route }) => (
   </View>
 );
 
-const Take = ({ route, color, before = '' }) => (
+const Take = ({ route, color, before = '' }) => (route.walk ? (
+  <View style={styles.row}>
+    <Icon name="walk" color={COLORS.white} />
+    <Text style={styles.text}>{before}Walk to {route.end.name}</Text>
+  </View>
+) : (
   <View>
     <View style={styles.row}>
       <View style={[styles.line, { backgroundColor: color }]} />
@@ -23,12 +28,12 @@ const Take = ({ route, color, before = '' }) => (
     </View>
     <Text style={styles.sign}>{route.label}</Text>
   </View>
-);
+));
 
 // The minimized commute: only the ride the user is on now, or where to get off and what comes next.
-// `n` is the step as in followStep, `rides` = [{ route, i }], where `i` picks the color, without deleted spots.
+// `n` is the step as in followStep, `rides` = [{ route, color }], without deleted spots.
 export default function RideNow({ rides, n, go, unsure, onDetails }) {
-  const { route, i } = rides[n >> 1];
+  const { route, color } = rides[n >> 1];
   const off = n % 2 === 1;
   const next = rides[(n >> 1) + 1];
   const drop = destination(route);
@@ -51,7 +56,7 @@ export default function RideNow({ rides, n, go, unsure, onDetails }) {
   return (
     <View style={styles.card}>
       <TouchableOpacity style={styles.details} onPress={onDetails} accessibilityRole="button" accessibilityLabel="Show commute details">
-        <Text style={styles.small}>Ride {(n >> 1) + 1} of {rides.length}</Text>
+        <Text style={styles.small}>Step {(n >> 1) + 1} of {rides.length}</Text>
         <Icon name="chevron-up" size={24} />
       </TouchableOpacity>
       <View style={styles.row}>
@@ -59,19 +64,25 @@ export default function RideNow({ rides, n, go, unsure, onDetails }) {
         <View style={styles.body} accessibilityLiveRegion="polite">
           {off ? (
             <>
-              <Text style={styles.now}>Get off at</Text>
+              <Text style={styles.now}>{route.walk ? 'You walked to' : 'Get off at'}</Text>
               <Text style={styles.stop}>{drop?.name ?? 'your stop'}</Text>
               {next ? (
                 <>
-                  <Take route={next.route} color={rideColor(next.i)} before="Then: " />
-                  {!!drop && distanceKm(drop, next.route.start) > SAME_STOP_KM && <Text style={styles.small}>Wait at {next.route.title}</Text>}
-                  <Fares route={next.route} />
+                  <Take route={next.route} color={next.color} before="Then: " />
+                  {!next.route.walk && !!drop && distanceKm(drop, next.route.start) > SAME_STOP_KM && <Text style={styles.small}>Wait at {next.route.title}</Text>}
+                  {!next.route.walk && <Fares route={next.route} />}
                 </>
               ) : <Text style={styles.small}>This is your last stop.</Text>}
             </>
+          ) : route.walk ? (
+            <>
+              <Text style={styles.now}>Walk to</Text>
+              <Text style={styles.stop}>{drop.name}</Text>
+              {next && <Take route={next.route} color={next.color} before="Then: " />}
+            </>
           ) : (
             <>
-              <Take route={route} color={rideColor(i)} />
+              <Take route={route} color={color} />
               <Text style={styles.small}>Wait at <Text style={styles.text}>{route.title}</Text></Text>
               <Text style={styles.small}>Get off at <Text style={styles.text}>{drop?.name ?? '?'}</Text></Text>
               <Fares route={route} />

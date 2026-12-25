@@ -5,7 +5,7 @@ import { COLORS } from '../constants/theme';
 import TotalFare from './TotalFare';
 import { useCommutes } from '../context/CommuteContext';
 import { useRoutes } from '../context/RouteContext';
-import { destination, rideRoute } from '../utils/routes';
+import { commuteRoutes, destination } from '../utils/routes';
 
 // The commutes in the Planner.
 export default function CommuteList({ navigation }) {
@@ -24,18 +24,18 @@ export default function CommuteList({ navigation }) {
     );
   }
 
-  return commutes.map((c) => (
+  return commutes.map((c) => ({ ...c, routes: commuteRoutes(c.rides, places) })).map((c) => (
     <TouchableOpacity key={c.id} style={styles.card} onPress={() => navigation.navigate('Commute', { commuteId: c.id })} accessibilityRole="button">
       <Text style={styles.title}>{c.title}</Text>
       {c.rides.map((ride, i) => {
-        const route = rideRoute(ride, places);
+        const route = c.routes[i];
         return (
           <Text key={ride.id} style={styles.ride} numberOfLines={1}>
-            {i + 1}. {route ? `${route.title} to ${destination(route)?.name ?? 'no drop-off set'}` : 'Deleted spot'}
+            {i + 1}. {route?.walk ? `Walk to ${ride.walk.name}` : route ? `${route.title} to ${destination(route)?.name ?? 'no drop-off set'}` : 'Deleted spot'}
           </Text>
         );
       })}
-      <TotalFare routes={c.rides.map((ride) => rideRoute(ride, places))} />
+      <TotalFare routes={c.routes} />
     </TouchableOpacity>
   ));
 }

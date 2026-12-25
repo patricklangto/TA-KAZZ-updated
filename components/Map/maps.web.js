@@ -147,7 +147,7 @@ export function Marker({ coordinate, pinColor = 'red', title, accessibilityLabel
   );
 }
 
-export function Polyline({ coordinates, strokeColor, strokeWidth }) {
+export function Polyline({ coordinates, strokeColor, strokeWidth, lineDashPattern }) {
   const map = useContext(MapContext);
   const line = useRef(null);
 
@@ -157,7 +157,7 @@ export function Polyline({ coordinates, strokeColor, strokeWidth }) {
   }, [map]);
 
   useEffect(() => {
-    line.current.setLatLngs(coordinates.map(latLng)).setStyle({ color: strokeColor, weight: strokeWidth });
+    line.current.setLatLngs(coordinates.map(latLng)).setStyle({ color: strokeColor, weight: strokeWidth, dashArray: lineDashPattern ?? null });
   }, [map, coordinates, strokeColor, strokeWidth]);
 
   return null;

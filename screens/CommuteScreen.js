@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { FlatList, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Alert } from '../utils/alert';
-import { COLORS, WIDE, rideColor } from '../constants/theme';
+import { COLORS, WALK_COLOR, WIDE, rideColor } from '../constants/theme';
 import BottomTabBar from '../components/Bottomtabbar';
 import Icon from '../components/Icon';
 import Dropdown from '../components/Dropdown';
@@ -11,17 +11,37 @@ import FareTable from '../components/FareTable';
 import TotalFare from '../components/TotalFare';
 import RideNow from '../components/RideNow';
 import SpotCard from '../components/SpotCard';
+import WalkPicker from '../components/WalkPicker';
 import CommuteMap from '../components/Map/CommuteMap';
 import { QUICK, useCommutes } from '../context/CommuteContext';
 import { useRoutes } from '../context/RouteContext';
 import useFollow from '../utils/useFollow';
 import useMyLocation from '../utils/useMyLocation';
-import { destination, nearestFirst, rideRoute, ROUGH_M, saveProblem, toRide, transportsOf } from '../utils/routes';
+import { commuteRoutes, destination, distanceKm, formatDistance, nearestFirst, ROUGH_M, saveProblem, toRide, transportsOf } from '../utils/routes';
 
 const failed = (what) => (e) => {
   console.error(what, e);
   Alert.alert(what, saveProblem(e));
 };
+
+// The part between two rides that is close enough to offer as a walk
+const MIN_WALK_KM = 0.05;
+const MAX_WALK_KM = 2;
+
+function Walk({ number, route, onRemove }) {
+  return (
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <Icon name="walk" size={24} color={COLORS.white} />
+        <Text style={[styles.take, { flex: 1 }]}>{number}. Walk to {route.end.name}</Text>
+      </View>
+      {route.start && (
+        <Text style={styles.small}>From {route.start.name}, {formatDistance(distanceKm(route.start, route.end))}. No fare.</Text>
+      )}
+      <TouchableOpacity style={styles.link} onPress={onRemove}><Text style={styles.remove}>Remove walk</Text></TouchableOpacity>
+    </View>
+  );
+}
 
 function Ride({ number, color, route, onDrop, onEdit, onRemove }) {
   if (!route) {
@@ -64,6 +84,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
   const { quick, commutes, startQuick, addRide, removeRide, setRideDrop, deleteCommute } = useCommutes();
   const { places } = useRoutes();
   const [picking, setPicking] = useState(false);
+  const [walking, setWalking] = useState(false); // choosing where a walk goes to
   const { here, status } = useMyLocation();
   const wide = useWindowDimensions().width >= WIDE;
 
@@ -72,7 +93,10 @@ export default function CommuteScreen({ navigation, route: { params } }) {
   const commute = isQuick
     ? quick ?? { id: QUICK, title: 'Quick commute', rides: [] }
     : commutes.find((c) => c.id === params.commuteId);
-  const rides = (commute?.rides ?? []).map((ride, i) => ({ id: ride.id, i, ride, route: rideRoute(ride, places) }));
+  const saved = commute?.rides ?? [];
+  const rides = commuteRoutes(saved, places).map((route, i) => ({
+    id: saved[i].id, ride: saved[i], route, color: route?.walk ? WALK_COLOR : rideColor(i),
+  }));
   const found = rides.filter((r) => r.route);
   const { n, go, small, setSmall } = useFollow(commute?.createdAt, isQuick ? found : [], here);
   if (!commute) return <SafeAreaView style={styles.screen} />;
@@ -81,7 +105,23 @@ export default function CommuteScreen({ navigation, route: { params } }) {
   // Minimized, the map has the ride of now. When it's time to get off, also the next one.
   const minimized = isQuick && small && found.length > 0;
   const shown = minimized ? found.slice(n >> 1, (n >> 1) + 1 + (n % 2)) : found;
-  const add = (ride) => (isQuick && !quick ? startQuick(ride) : addRide(commute.id, ride));
+  const add = (ride, index) => (isQuick && !quick ? startQuick(ride) : addRide(commute.id, ride, index));
+  const addWalk = ({ name, latitude, longitude }, index) => {
+    setWalking(false);
+    add({ walk: { name, latitude, longitude } }, index).catch(failed('Not added'));
+  };
+
+  // How far the user has to walk to ride `i`, or null when there is nothing to offer: it's the same
+  // stop, too far, or already a walk. Before the first ride it isn't known, so 0.
+  const walkTo = (i) => {
+    const { route } = rides[i];
+    if (!route || route.walk) return null;
+    if (i === 0) return 0;
+    const before = rides[i - 1].route;
+    const from = before && !before.walk && destination(before);
+    const km = from ? distanceKm(from, route.start) : 0;
+    return km > MIN_WALK_KM && km < MAX_WALK_KM ? km : null;
+  };
 
   const confirmDelete = () => Alert.alert('Delete commute', `Delete "${commute.title}"? Your spots stay.`, [
     { text: 'Cancel', style: 'cancel' },
@@ -111,7 +151,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
       <View style={[{ flex: 1 }, wide && !minimized && { flexDirection: 'row-reverse' }]}>
         <View style={wide || minimized ? { flex: 1 } : styles.map}>
           {/* The key makes the map fit its rides again in its new size */}
-          <CommuteMap key={minimized ? 'now' : 'all'} rides={shown.map(({ route, i }) => ({ route, color: rideColor(i) }))} />
+          <CommuteMap key={minimized ? 'now' : 'all'} rides={shown} />
         </View>
         {minimized ? (
           <RideNow rides={found} n={n} go={go} unsure={status === 'off' || here?.accuracy > ROUGH_M} onDetails={() => setSmall(false)} />
@@ -124,20 +164,39 @@ export default function CommuteScreen({ navigation, route: { params } }) {
               </TouchableOpacity>
             )}
             {isQuick && !rides.length && <Text style={styles.text}>For a trip you're making now. Add the first jeep or bus you'll ride.</Text>}
-            {rides.map(({ ride, route }, i) => (
-              <Ride
-                key={ride.id}
-                number={i + 1}
-                color={rideColor(i)}
-                route={route}
-                onDrop={(dropId) => setRideDrop(commute.id, ride.id, dropId).catch(failed('Drop-off not changed'))}
-                onEdit={() => navigation.navigate('RouteForm', { routeId: route.spotId })}
-                onRemove={() => removeRide(commute.id, ride.id).catch(failed('Not removed'))}
-              />
+            {rides.map(({ ride, route, color }, i) => (
+              <React.Fragment key={ride.id}>
+                {walkTo(i) != null && (
+                  <TouchableOpacity
+                    style={styles.walkLink}
+                    onPress={() => addWalk({ ...route.start, name: route.title }, i)}
+                    accessibilityRole="button"
+                  >
+                    <Icon name="walk" color={COLORS.accent} />
+                    <Text style={styles.edit}>+ Walk to {route.title}{i ? `, ${formatDistance(walkTo(i))}` : ''}</Text>
+                  </TouchableOpacity>
+                )}
+                {route?.walk ? (
+                  <Walk number={i + 1} route={route} onRemove={() => removeRide(commute.id, ride.id).catch(failed('Not removed'))} />
+                ) : (
+                  <Ride
+                    number={i + 1}
+                    color={color}
+                    route={route}
+                    onDrop={(dropId) => setRideDrop(commute.id, ride.id, dropId).catch(failed('Drop-off not changed'))}
+                    onEdit={() => navigation.navigate('RouteForm', { routeId: route.spotId })}
+                    onRemove={() => removeRide(commute.id, ride.id).catch(failed('Not removed'))}
+                  />
+                )}
+              </React.Fragment>
             ))}
-            {rides.length > 0 && <View style={styles.card}><TotalFare routes={rides.map((r) => r.route)} /></View>}
+            {rides.some((r) => !r.route?.walk) && <View style={styles.card}><TotalFare routes={rides.map((r) => r.route)} /></View>}
             <TouchableOpacity style={styles.next} onPress={() => setPicking(true)} accessibilityRole="button">
               <Text style={styles.nextText}>{rides.length ? '+ Add the next ride' : '+ Add a ride'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.walkBtn} onPress={() => setWalking(true)} accessibilityRole="button">
+              <Icon name="walk" color={COLORS.accent} />
+              <Text style={styles.edit}>Add a walk</Text>
             </TouchableOpacity>
             <Text style={styles.small}>This list also opens without internet. The map needs internet to show streets.</Text>
           </ScrollView>
@@ -145,6 +204,8 @@ export default function CommuteScreen({ navigation, route: { params } }) {
       </View>
 
       {isQuick && <BottomTabBar active="Quick" navigation={navigation} />}
+
+      {walking && <WalkPicker from={last} near={last ?? here} places={places} onPick={(place) => addWalk(place)} onClose={() => setWalking(false)} />}
 
       <Modal transparent visible={picking} animationType="fade" onRequestClose={() => setPicking(false)}>
         <View style={styles.overlay}>
@@ -198,6 +259,8 @@ const styles = StyleSheet.create({
   text: { color: COLORS.white, fontSize: 15 },
   actions: { flexDirection: 'row', justifyContent: 'space-between' },
   next: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: COLORS.accent },
+  walkBtn: { minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: COLORS.accent },
+  walkLink: { minHeight: 44, flexDirection: 'row', gap: 6, alignItems: 'center' },
   nextText: { color: COLORS.black, fontSize: 15, fontWeight: '700' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 },
   picker: { width: '100%', maxWidth: 460, maxHeight: '80%', alignSelf: 'center', backgroundColor: COLORS.bgDeep, borderRadius: 16, padding: 14, gap: 6 },

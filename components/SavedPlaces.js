@@ -5,9 +5,10 @@ import { Alert } from '../utils/alert';
 import { COLORS } from '../constants/theme';
 import { useSave } from '../context/SaveContext';
 import { usePlanner } from '../context/PlannerContext';
-import Icon, { placeIcon } from './Icon';
+import Icon from './Icon';
+import { placeIcon } from '../constants/ganap';
 
-// The bookmarked hiking places, in the Planner.
+// The bookmarked Ganap places, in the Planner.
 export default function SavedPlaces() {
   const { savedDestinations, removeSaved } = useSave();
   const { createTrip } = usePlanner();
@@ -18,7 +19,7 @@ export default function SavedPlaces() {
   ]);
 
   if (!savedDestinations.length) {
-    return <Text style={styles.meta}>Bookmark a place on the hiking map to keep it here.</Text>;
+    return <Text style={styles.meta}>Bookmark a place under Ganap on the map to keep it here.</Text>;
   }
 
   return savedDestinations.map((item) => (

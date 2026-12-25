@@ -159,4 +159,16 @@ assert.equal(travel(begin, 0, 3).n, 0); // a jump past it
 assert.equal(travel(begin, 0, { ...at('', 2), accuracy: 2300 }, null).n, 0); // too rough, or none
 assert.equal(r.followStep(begin, [], at('', 0)).n, 0);
 assert.equal(r.followStep(begin, [leg(at('a', 0), null)], at('', 0)).n, 0);
+// Walking: to the first stop, and 330 m from Back up 6 to the next one
+const school = at('School', 2, 0.003);
+const mixed = r.commuteRoutes([{ id: 'w1', walk: at('City Heights', 0) }, { id: 'x', routeId: 'Shell', dropId: 'Shell/Back up 6' }, { id: 'w2', walk: school }], net);
+assert.deepEqual(mixed.map((x) => [x.start?.name, r.destination(x).name]), [[undefined, 'City Heights'], ['City Heights', 'Back up 6'], ['Back up 6', 'School']]);
+assert.equal(r.commuteRoutes([{ id: 'x', routeId: 'gone' }, { id: 'w', walk: school }], net)[1].start, null);
+const stroll = (...positions) => positions.reduce((s, p) => r.followStep(s, mixed, p), begin).n;
+const [home, stop, middle, corner] = [at('', -0.3), at('', 0), at('', 1), at('', 2)];
+assert.equal(stroll(home, stop), 1); // at the first stop
+assert.equal(stroll(home, stop, middle, middle), 2); // riding
+assert.equal(stroll(home, stop, middle, middle, at('', 1.8), at('', 1.85)), 3); // near the corner-off, not walking yet
+assert.equal(stroll(home, stop, middle, middle, at('', 1.8), corner, corner), 4); // at it: walk
+assert.equal(stroll(home, stop, middle, middle, at('', 1.8), corner, corner, school, school), 5);
 console.log('routes: ok');

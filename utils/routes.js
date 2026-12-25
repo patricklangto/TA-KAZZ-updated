@@ -300,6 +300,21 @@ export function rideRoute(ride, places) {
   return { ...route, dropId: route.passing[i]?.id ?? null, rideId: ride.id };
 }
 
+// The routes of all rides of a commute, in order. A walk is stored as { id, walk: { name, latitude,
+// longitude } }, the place it goes to, and begins where the ride before it ends. The first one has
+// no start, since that is wherever the user is.
+export function commuteRoutes(rides, places) {
+  const routes = [];
+  for (const ride of rides) {
+    const before = routes.at(-1);
+    const start = (before && destination(before)) ?? null;
+    routes.push(ride.walk
+      ? { walk: true, rideId: ride.id, title: start?.name ?? '', label: 'Walk', start, end: ride.walk, passing: [], dropId: null, fares: { end: [] } }
+      : rideRoute(ride, places));
+  }
+  return routes;
+}
+
 // Adds up a commute's fares per commuter type. `routes` are its rides, null for a deleted spot.
 // `missing` counts rides with no known fare, so a total is never shown as complete without them.
 // A ride with different fares by vehicle gives a range.
@@ -327,6 +342,7 @@ export function totalFares(routes) {
 
 // Following a commute. Every ride has two steps, so step `n` is ride `n >> 1`, and odd when it is
 // time to get off. The user can also change `n` by hand.
+const WALK_NEAR_KM = 0.08;
 const NEAR_KM = 0.3; // about 40 seconds before the stop in city traffic
 export const ROUGH_M = 200; // a position less exact than this is not used
 
@@ -338,10 +354,11 @@ export function followStep({ n, armed }, routes, here) {
   const route = routes[n >> 1];
   const drop = route && destination(route);
   if (!hasPin(drop) || !hasPin(here) || here.accuracy > ROUGH_M) return { n, armed };
-  const near = Math.min(NEAR_KM, distanceKm(route.start, drop) / 2);
+  const near = Math.min(route.walk ? WALK_NEAR_KM : NEAR_KM, route.start ? distanceKm(route.start, drop) / 2 : Infinity);
   const km = distanceKm(here, drop);
   const off = n % 2 === 1;
   if (!armed) return { n, armed: off ? km < near : km > near };
-  const passed = off ? km > near * 1.5 : km < near;
+  // A walk begins at the stop itself, not after leaving it
+  const passed = off ? km > near * 1.5 || (routes[(n >> 1) + 1]?.walk && km < WALK_NEAR_KM) : km < near;
   return passed && n + 1 < routes.length * 2 ? { n: n + 1, armed: !off } : { n, armed };
 }

@@ -1,7 +1,7 @@
 // components/AppMap.js
 import React, { useEffect, useState, useRef } from 'react';
 import MapView, { Marker } from './Map/maps';
-import { StyleSheet, View, Text, ActivityIndicator, Image, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
 import { Alert } from '../utils/alert';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebaseconfig';
@@ -12,26 +12,17 @@ import RouteDetailSheet, { PANEL_WIDTH } from './Map/RouteDetailSheet';
 import DraftList from './Map/DraftList';
 import { COLORS, WIDE } from '../constants/theme';
 import { QUICK } from '../context/CommuteContext';
-import Icon, { placeIcon } from './Icon';
+import Icon from './Icon';
+import { CATEGORIES, categoryOf, placeIcon } from '../constants/ganap';
 import ModeSwitch from './ModeSwitch';
 import { useRoutes } from '../context/RouteContext';
-import { boardingPoint, linePoints, nearestFirst } from '../utils/routes';
+import { boardingPoint, linePoints, nearestFirst, walkingRange } from '../utils/routes';
 import useMyLocation from '../utils/useMyLocation';
 import AddToCommute from './AddToCommute';
-import NearbySheet from './Map/NearbySheet';
+import NearbySheet, { RANGES } from './Map/NearbySheet';
 import PlaceSheet from './Map/PlaceSheet';
 
-const TYPE_CONFIG = {
-  mountain: { bg: '#4CAF82', image: require('../assets/custommarkerimage/mountain.png'), label: 'Mountain' },
-  falls:    { bg: '#2196F3', image: require('../assets/custommarkerimage/waterfall.png'), label: 'Waterfall' },
-  campsite: { bg: '#FF9800', image: require('../assets/custommarkerimage/campsite.png'), label: 'Campsite' },
-  farm:     { bg: '#8BC34A', image: require('../assets/custommarkerimage/farm.png'),     label: 'Farm' },
-  default:  { bg: '#FF3B30', image: require('../assets/custommarkerimage/mountain.png'), label: 'Other' },
-};
-
-const FILTER_KEYS = ['mountain', 'falls', 'campsite', 'farm'];
-
-function PinMarker({ item, config, onPress }) {
+function PinMarker({ item, onPress }) {
   const [ready, setReady] = useState(false);
 
   return (
@@ -40,8 +31,8 @@ function PinMarker({ item, config, onPress }) {
       onPress={onPress}
       tracksViewChanges={!ready}
     >
-      <View style={{ width: 30, height: 30, borderRadius: 30, backgroundColor: config.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Image source={config.image} style={{ width: 18, height: 20, tintColor: '#fff' }} />
+      <View style={{ width: 30, height: 30, borderRadius: 30, backgroundColor: categoryOf(item.type).color, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={placeIcon(item.type)} size={18} color="#fff" />
       </View>
     </Marker>
   );
@@ -56,19 +47,20 @@ function FilterBar({ activeFilter, onSelect }) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={filterStyles.row}
       >
-        {FILTER_KEYS.map((key) => {
-          const cfg    = TYPE_CONFIG[key];
+        {CATEGORIES.map(({ key, label, icon, color }) => {
           const active = activeFilter === key;
           return (
             <TouchableOpacity
               key={key}
-              style={[filterStyles.btn, active && { backgroundColor: cfg.bg, borderColor: cfg.bg }]}
+              style={[filterStyles.btn, active && { backgroundColor: color, borderColor: color }]}
               onPress={() => onSelect(active ? null : key)}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
             >
-              <Icon name={placeIcon(key)} size={16} color={active ? '#fff' : COLORS.textLight} />
+              <Icon name={icon} size={16} color={active ? '#fff' : COLORS.textLight} />
               <Text style={[filterStyles.label, active && filterStyles.labelActive]}>
-                {cfg.label}
+                {label}
               </Text>
             </TouchableOpacity>
           );
@@ -77,6 +69,8 @@ function FilterBar({ activeFilter, onSelect }) {
     </View>
   );
 }
+
+const isNew = (route) => Date.now() - Date.parse(route.createdAt) < 10000;
 
 export default function AppMap({ navigation }) {
   const [locations, setLocations]               = useState([]);
@@ -96,12 +90,18 @@ export default function AppMap({ navigation }) {
   const found = !!here;
   const locating = locationStatus === 'finding';
   const goToMe = useRef(false); // the locate button was tapped before the position was known
-  const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
+  const [mode, setMode] = useState('commute'); // 'commute' or 'ganap'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
   const selectedRoute = places.flatMap((p) => p.rides).find((r) => r.id === selectedRouteId) ?? null;
   const [selectedPlaceId, setSelectedPlaceId] = useState(null);
   const selectedPlace = places.find((p) => p.id === selectedPlaceId) ?? null;
   const showNearby = mode === 'commute' && nearbyOpen && !selectedRoute && !selectedPlace && routes.length > 0;
+  // The list and the pins show the same distance. Once the list is closed, that is only so for a
+  // distance the user picked, and the My spots button then names it.
+  const spots = nearestFirst(places, here, (p) => p);
+  const range = here && (nearbyRange ?? (nearbyOpen ? walkingRange(spots[0]?.distance, here.accuracy, RANGES.map((r) => r.km)) : null));
+  const nearby = range ? spots.filter((x) => x.distance <= range) : spots;
+  const rangeName = range && range !== Infinity ? RANGES.find((r) => r.km === range).label : null;
   const panelOpen = !!selectedRoute || !!selectedPlace || showNearby;
 
   const switchMode = (next) => {
@@ -131,7 +131,7 @@ export default function AppMap({ navigation }) {
   // show their spots. After a spot is added, show that one too.
   const showAround = (listOpen) => {
     if (mode !== 'commute' || selectedRoute || selectedPlace) return;
-    const added = routes.find((r) => Date.now() - Date.parse(r.createdAt) < 10000);
+    const added = routes.find(isNew);
     const near = here && nearestFirst(places, here, (p) => p)[0];
     const points = here
       ? [here, ...(near?.distance < 5 ? [near.item] : []), ...(added ? [boardingPoint(added)] : [])]
@@ -140,7 +140,11 @@ export default function AppMap({ navigation }) {
       ? { top: 130, right: 60, bottom: 160, left: (listOpen ? PANEL_WIDTH : 0) + 60 }
       : { top: 130, right: 60, bottom: listOpen ? mapHeight.current * 0.44 + 20 : 190, left: 60 });
   };
-  useEffect(() => showAround(nearbyOpen), [mode, routes.length, found]);
+  useEffect(() => {
+    showAround(nearbyOpen);
+    // A spot that was just added must not be missing because of the chosen distance
+    if (routes.some(isNew)) setNearbyRange(Infinity);
+  }, [mode, routes.length, found]);
 
   // The list covers part of the map, so move what it would hide.
   const openNearby = () => { setNearbyOpen(true); showAround(true); };
@@ -158,9 +162,9 @@ export default function AppMap({ navigation }) {
       : { top: 130, right: 50, bottom: mapHeight.current * 0.58 + 20, left: 50 });
   }, [selectedRoute, wide]);
 
-  // Hiking places are spread over Negros, so zoom out to them when that section opens
+  // These places are spread over Negros, so zoom out to them when that section opens
   useEffect(() => {
-    if (mode !== 'hiking' || !locations.length) return;
+    if (mode !== 'ganap' || !locations.length) return;
     mapRef.current?.fitToCoordinates(
       locations.map((l) => l.coordinate),
       { edgePadding: { top: 120, right: 60, bottom: 150, left: 60 }, animated: true }
@@ -235,6 +239,7 @@ export default function AppMap({ navigation }) {
     routesError ? 'Your spots could not be loaded.' : routes.length === 0 && 'No spots yet. Add the first place you ride from.',
     locating && 'Finding your location… Tap Allow if you are asked.',
     locationStatus === 'off' && `Location is off, so the map shows ${routes.length ? 'your spots' : 'Bacolod'}, not where you are.`,
+    rangeName && !nearbyOpen && !nearby.length && `No spots ${rangeName.toLowerCase()}. Tap "${rangeName}" to choose another distance.`,
     here?.accuracy > 500 && `Your blue dot is an estimate and may be off by ${(here.accuracy / 1000).toFixed(1)} km.`,
   ].filter(Boolean);
 
@@ -267,19 +272,8 @@ export default function AppMap({ navigation }) {
 
   // Markers visible on map (filtered by active type)
   const visibleLocations = activeFilter
-    ? locations.filter((l) => {
-        const k = l.type?.toLowerCase();
-        return (TYPE_CONFIG[k] ? k : 'default') === activeFilter;
-      })
+    ? locations.filter((l) => categoryOf(l.type).key === activeFilter)
     : locations;
-
-  // Items shown in the list sheet
-  const listItems = activeFilter
-    ? locations.filter((l) => {
-        const k = l.type?.toLowerCase();
-        return (TYPE_CONFIG[k] ? k : 'default') === activeFilter;
-      })
-    : [];
 
   return (
     <View style={styles.container} onLayout={(e) => { mapHeight.current = e.nativeEvent.layout.height || mapHeight.current; }}>
@@ -294,31 +288,21 @@ export default function AppMap({ navigation }) {
         showsUserLocationButton={false} 
   showsMyLocationButton={false}
       >
-        {mode === 'commute' && !selectedRoute && places.map((p) => (
+        {mode === 'commute' && !selectedRoute && nearby.map(({ item: p }) => (
           <PlacePin key={p.id} place={p} onPress={() => setSelectedPlaceId(p.id)} />
         ))}
         {mode === 'commute' && selectedRoute && <RouteOverlay key={selectedRoute.id} route={selectedRoute} />}
 
-        {mode === 'hiking' && visibleLocations.map((item) => {
-          const typeKey     = item?.type?.toLowerCase();
-          const resolvedKey = TYPE_CONFIG[typeKey] ? typeKey : 'default';
-          const config      = TYPE_CONFIG[resolvedKey];
-          return (
-            <PinMarker
-              key={item.id}
-              item={item}
-              config={config}
-              onPress={() => setSelectedLocation(item)}
-            />
-          );
-        })}
+        {mode === 'ganap' && visibleLocations.map((item) => (
+          <PinMarker key={item.id} item={item} onPress={() => setSelectedLocation(item)} />
+        ))}
       </MapView>
 
       <ModeSwitch value={mode} onChange={switchMode} style={[styles.modeBar, wide && panelOpen && styles.modeBarBesidePanel]} />
 
       {/* Filter button bar */}
-      {mode === 'hiking' && <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />}
-      {mode === 'hiking' && loading && <ActivityIndicator style={styles.loading} size="large" color="#0A2416" />}
+      {mode === 'ganap' && <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />}
+      {mode === 'ganap' && loading && <ActivityIndicator style={styles.loading} size="large" color="#0A2416" />}
 
       {mode === 'commute' && !selectedRoute && !selectedPlace && notices.length > 0 && (
         <View style={[styles.notice, wide && panelOpen && styles.noticeBesidePanel]} pointerEvents="none">
@@ -342,7 +326,7 @@ export default function AppMap({ navigation }) {
       </TouchableOpacity>
 
       {mode === 'commute' && !selectedRoute && !selectedPlace && (wide || !showNearby) && (
-        <View style={[styles.bottomBar, wide && showNearby && { left: PANEL_WIDTH }]} pointerEvents="box-none">
+        <View style={[styles.bottomBar, !wide && { left: 48 }, wide && showNearby && { left: PANEL_WIDTH }]} pointerEvents="box-none">
           {drafts.length > 0 && (
             <TouchableOpacity style={styles.smallBtn} onPress={() => setDraftsOpen(true)} accessibilityRole="button">
               <Icon name="file-edit-outline" size={18} color={COLORS.white} />
@@ -352,9 +336,9 @@ export default function AppMap({ navigation }) {
           {!showNearby && (
             <View style={styles.bottomRow}>
               {routes.length > 0 && (
-                <TouchableOpacity style={styles.smallBtn} onPress={openNearby} accessibilityRole="button">
+                <TouchableOpacity style={styles.smallBtn} onPress={openNearby} accessibilityRole="button" accessibilityLabel={rangeName ? `My spots, ${rangeName.toLowerCase()}` : 'My spots'}>
                   <Icon name="format-list-bulleted" size={18} color={COLORS.white} />
-                  <Text style={styles.smallBtnText}>My spots</Text>
+                  <Text style={styles.smallBtnText}>{rangeName ?? 'My spots'}</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity style={[styles.smallBtn, styles.addSpotBtn]} onPress={() => navigation.navigate('RouteForm')} accessibilityRole="button">
@@ -373,9 +357,10 @@ export default function AppMap({ navigation }) {
 
       {showNearby && (
         <NearbySheet
-          places={places}
+          spots={spots}
+          shown={nearby}
           here={here}
-          chosen={nearbyRange}
+          range={range}
           onRange={setNearbyRange}
           onClose={() => setNearbyOpen(false)}
           onOpen={(place) => setSelectedPlaceId(place.id)}
@@ -388,7 +373,7 @@ export default function AppMap({ navigation }) {
       {/* List bottom sheet — shown when a filter is active */}
       <LocationListSheet
         visible={listSheetOpen}
-        items={listItems}
+        items={activeFilter ? visibleLocations : []}
         activeFilter={activeFilter}
         onClose={() => { setListSheetOpen(false); setActiveFilter(null); }}
         onViewLocation={handleViewLocation}

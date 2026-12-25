@@ -4,10 +4,10 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions
 import { COLORS, WIDE } from '../../constants/theme';
 import Icon from '../Icon';
 import VehicleTags from '../VehicleTags';
-import { formatDistance, nearestFirst, priceRange, walkingRange } from '../../utils/routes';
+import { formatDistance, priceRange } from '../../utils/routes';
 
 const MAX_RIDES = 3;
-const RANGES = [
+export const RANGES = [
   { km: 0.5, label: 'Within 500 m' },
   { km: 1, label: 'Within 1 km' },
   { km: Infinity, label: 'All' },
@@ -34,13 +34,10 @@ function PlaceCard({ place, distance, onOpen }) {
   );
 }
 
-// The places the user can ride from, nearest first. `here` is null until the location is known.
-// `chosen` is the distance picked with onRange, null = the shortest one that has a spot.
-export default function NearbySheet({ places, here, chosen, onRange, onClose, onOpen, onNewSpot, draftCount, onDrafts }) {
+// The places the user can ride from, nearest first. `spots` = all of them and `shown` = those within
+// `range`, as [{ item, distance }]. `here` is null until the location is known.
+export default function NearbySheet({ spots, shown, here, range, onRange, onClose, onOpen, onNewSpot, draftCount, onDrafts }) {
   const wide = useWindowDimensions().width >= WIDE;
-  const spots = nearestFirst(places, here, (p) => p);
-  const range = here ? chosen ?? walkingRange(spots[0]?.distance, here.accuracy, RANGES.map((r) => r.km)) : Infinity;
-  const shown = spots.filter((x) => x.distance == null || x.distance <= range);
   return (
     <View style={[styles.sheet, wide && styles.panel]}>
       <View style={styles.header}>

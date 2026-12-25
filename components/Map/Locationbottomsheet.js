@@ -5,21 +5,13 @@ import {
   Image, Animated, Dimensions, TouchableWithoutFeedback,
   ScrollView, Clipboard,
 } from 'react-native';
-import Icon, { placeIcon } from '../Icon';
+import Icon from '../Icon';
+import { categoryOf, placeIcon } from '../../constants/ganap';
 import { useSave } from '../../context/SaveContext';
 import { usePlanner } from '../../context/PlannerContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const PLACEHOLDER = 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&q=80';
-
-// ── Type config ────────────────────────────────────────────────────────
-const TYPE_CONFIG = {
-  mountain: { color: '#4CAF82', bg: '#1a3d2a' },
-  falls:    { color: '#2196F3', bg: '#0d2535' },
-  campsite: { color: '#FF9800', bg: '#2e1e05' },
-  farm:     { color: '#8BC34A', bg: '#1e2e0d' },
-  default:  { color: '#4CAF82', bg: '#1a3d2a' },
-};
 
 // ── Difficulty config ──────────────────────────────────────────────────
 const DIFF_CONFIG = {
@@ -123,8 +115,7 @@ export default function LocationBottomSheet({ location, onClose, navigation }) {
   const [copied, setCopied] = useState(false);
   const { createTrip } = usePlanner();
 
-  const type   = location?.type?.toLowerCase();
-  const config = TYPE_CONFIG[type] || TYPE_CONFIG.default;
+  const category = categoryOf(location?.type);
   const diff   = DIFF_CONFIG[location?.difficulty?.toLowerCase()] || null;
 
   // Slide up when location is set
@@ -194,10 +185,10 @@ const handlePlanTrip = async () => {
             resizeMode="cover"
           />
           {/* Type badge */}
-          <View style={[ss.badge, { backgroundColor: config.bg, borderColor: config.color }]}>
-            <Icon name={placeIcon(type)} size={14} color={config.color} />
-            <Text style={[ss.badgeText, { color: config.color }]}>
-              {type?.charAt(0).toUpperCase() + type?.slice(1)}
+          <View style={[ss.badge, { backgroundColor: '#0d2b1e', borderColor: category.color }]}>
+            <Icon name={placeIcon(location.type)} size={14} color={category.color} />
+            <Text style={[ss.badgeText, { color: category.color }]}>
+              {category.label}
             </Text>
           </View>
 

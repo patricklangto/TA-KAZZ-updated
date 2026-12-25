@@ -6,10 +6,10 @@ import Icon from './Icon';
 
 const MODES = [
   { key: 'commute', label: 'Commute', icon: 'bus' },
-  { key: 'hiking', label: 'Hiking', icon: 'hiking' },
+  { key: 'ganap', label: 'Ganap', icon: 'compass-outline' },
 ];
 
-// Commute | Hiking
+// Commute | Ganap
 export default function ModeSwitch({ value, onChange, style }) {
   return (
     <View style={[styles.bar, style]}>

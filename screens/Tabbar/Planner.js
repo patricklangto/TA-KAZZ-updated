@@ -9,7 +9,8 @@ import { CONTENT } from '../../constants/theme';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import BottomTabBar from '../../components/Bottomtabbar';
 import CommuteList from '../../components/CommuteList';
-import Icon, { placeIcon } from '../../components/Icon';
+import Icon from '../../components/Icon';
+import { placeIcon } from '../../constants/ganap';
 import ModeSwitch from '../../components/ModeSwitch';
 import SavedPlaces from '../../components/SavedPlaces';
 import { usePlanner } from '../../context/PlannerContext';
@@ -406,8 +407,8 @@ function TripCard({ trip }) {
 // ── Main screen ───────────────────────────────────────────────────────
 export default function Planner({ navigation, route: { params } }) {
   const { upcomingTrips, completedTrips } = usePlanner();
-  // A hiking trip was just planned from the map: open that section
-  const [section, setSection] = useState(params?.tripId ? 'hiking' : 'commute');
+  // A trip was just planned from the map: open that section
+  const [section, setSection] = useState(params?.tripId ? 'ganap' : 'commute');
 
   return (
     <SafeAreaView style={s.safeArea}>

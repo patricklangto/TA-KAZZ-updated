@@ -9,39 +9,31 @@ import {
   Animated,
   Dimensions,
   PanResponder,
-  Image,
 } from 'react-native';
 
 import Icon from '../Icon';
-
-const TYPE_CONFIG = {
-  mountain: { bg: '#4CAF82', image: require('../../assets/custommarkerimage/mountain.png'), label: 'MOUNTAIN' },
-  falls:    { bg: '#2196F3', image: require('../../assets/custommarkerimage/waterfall.png'), label: 'WATERFALL' },
-  campsite: { bg: '#FF9800', image: require('../../assets/custommarkerimage/campsite.png'), label: 'CAMPSITE' },
-  farm:     { bg: '#8BC34A', image: require('../../assets/custommarkerimage/farm.png'),     label: 'FARM' },
-  default:  { bg: '#FF3B30', image: require('../../assets/custommarkerimage/mountain.png'), label: 'OTHER' },
-};
+import { CATEGORIES, categoryOf, placeIcon } from '../../constants/ganap';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 const SHEET_HEIGHT  = SCREEN_HEIGHT * 0.45;
 const COLLAPSED_Y   = SHEET_HEIGHT - 72;   // peeking handle + one card visible
 const EXPANDED_Y    = 0;
+const EMPTY_Y       = SHEET_HEIGHT - 140;  // the title and the line that says there is nothing yet
 
 function LocationCard({ item, onViewLocation }) {
-  const typeKey    = item?.type?.toLowerCase();
-  const cfg        = TYPE_CONFIG[typeKey] ?? TYPE_CONFIG.default;
+  const category   = categoryOf(item.type);
   const hasElev    = item.elevation && item.elevation !== '0';
   const hasDiff    = item.difficulty;
 
   return (
     <View style={cardStyles.card}>
       <View style={cardStyles.header}>
-        <View style={[cardStyles.typeDot, { backgroundColor: cfg.bg }]}>
-          <Image source={cfg.image} style={cardStyles.typeDotIcon} />
+        <View style={[cardStyles.typeDot, { backgroundColor: category.color }]}>
+          <Icon name={placeIcon(item.type)} size={18} color="#fff" />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={cardStyles.name} numberOfLines={1}>{item.name}</Text>
-          <Text style={cardStyles.typeTag}>{cfg.label}</Text>
+          <Text style={cardStyles.typeTag}>{category.label.toUpperCase()}</Text>
         </View>
       </View>
 
@@ -78,14 +70,16 @@ export default function LocationListSheet({ visible, items, activeFilter, onClos
     return () => translateY.removeListener(id);
   }, []);
 
+  const empty = !items.length;
+
   // Slide in/out when visible changes
   useEffect(() => {
     Animated.spring(translateY, {
-      toValue:  visible ? COLLAPSED_Y : SHEET_HEIGHT,
+      toValue:  !visible ? SHEET_HEIGHT : empty ? EMPTY_Y : COLLAPSED_Y,
       useNativeDriver: true,
       bounciness: 4,
     }).start();
-  }, [visible]);
+  }, [visible, empty]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -118,8 +112,7 @@ export default function LocationListSheet({ visible, items, activeFilter, onClos
 
   if (!visible) return null;
 
-  const cfg      = TYPE_CONFIG[activeFilter] ?? TYPE_CONFIG.default;
-  const title    = cfg.label.charAt(0) + cfg.label.slice(1).toLowerCase() + 's';
+  const category = CATEGORIES.find((c) => c.key === activeFilter);
 
   return (
     <Animated.View style={[sheetStyles.sheet, { transform: [{ translateY }], height: SHEET_HEIGHT }]}>
@@ -127,10 +120,10 @@ export default function LocationListSheet({ visible, items, activeFilter, onClos
       <View {...panResponder.panHandlers} style={sheetStyles.handleArea}>
         <View style={sheetStyles.handle} />
         <View style={sheetStyles.titleRow}>
-          <View style={[sheetStyles.titleDot, { backgroundColor: cfg.bg }]}>
-            <Image source={cfg.image} style={sheetStyles.titleDotIcon} />
+          <View style={[sheetStyles.titleDot, { backgroundColor: category.color }]}>
+            <Icon name={category.icon} size={16} color="#fff" />
           </View>
-          <Text style={sheetStyles.title}>{title}</Text>
+          <Text style={sheetStyles.title}>{category.label}</Text>
           <Text style={sheetStyles.count}>{items.length}</Text>
           <TouchableOpacity onPress={onClose} style={sheetStyles.closeBtn} accessibilityRole="button" accessibilityLabel="Close list" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
             <Icon name="close" />
@@ -149,7 +142,7 @@ export default function LocationListSheet({ visible, items, activeFilter, onClos
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={sheetStyles.empty}>
-            <Text style={sheetStyles.emptyText}>No locations found.</Text>
+            <Text style={sheetStyles.emptyText}>No places here yet.</Text>
           </View>
         }
       />
@@ -199,11 +192,6 @@ const sheetStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  titleDotIcon: {
-    width: 15,
-    height: 15,
-    tintColor: '#fff',
-  },
   title: {
     flex: 1,
     color: '#fff',
@@ -228,11 +216,11 @@ const sheetStyles = StyleSheet.create({
     gap: 10,
   },
   empty: {
-    paddingTop: 32,
+    paddingTop: 12,
     alignItems: 'center',
   },
   emptyText: {
-    color: '#555',
+    color: '#a0c4b0',
     fontSize: 14,
   },
 });
@@ -257,11 +245,6 @@ const cardStyles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  typeDotIcon: {
-    width: 16,
-    height: 16,
-    tintColor: '#fff',
   },
   name: {
     color: '#fff',

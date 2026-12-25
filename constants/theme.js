@@ -19,4 +19,5 @@ export const COLORS = {
 
 // The rides of a commute, on the map and in its list. No green, red or blue: those are the start, the
 // end and the user.
+export const WALK_COLOR = '#64748b';
 export const rideColor = (i) => ['#f0a500', '#a855f7', '#06b6d4', '#ec4899'][i % 4];

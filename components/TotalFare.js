@@ -5,7 +5,8 @@ import { COLORS } from '../constants/theme';
 import { totalFares } from '../utils/routes';
 
 // The whole commute's fare per commuter type. `routes` are its rides, null for a deleted spot.
-export default function TotalFare({ routes }) {
+export default function TotalFare({ routes: all }) {
+  const routes = all.filter((r) => !r?.walk); // walking is free
   if (!routes.length) return null;
   const totals = totalFares(routes);
   return (

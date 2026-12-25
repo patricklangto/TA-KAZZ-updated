@@ -5,7 +5,8 @@ import {
  ScrollView, StatusBar, } from 'react-native';
 import { Alert } from '../utils/alert';
 import { CONTENT } from '../constants/theme';
-import Icon, { placeIcon } from '../components/Icon';
+import Icon from '../components/Icon';
+import { placeIcon } from '../constants/ganap';
 import { useAuth } from '../context/AuthContext';
 import { useSave } from '../context/SaveContext';
 import { usePlanner } from '../context/PlannerContext';
