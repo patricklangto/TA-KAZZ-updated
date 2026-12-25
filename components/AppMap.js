@@ -9,6 +9,7 @@ import LocationBottomSheet from './Map/Locationbottomsheet';
 import LocationListSheet from './Map/LocationListSheet';
 import RouteOverlay, { BACOLOD } from './Map/RouteOverlay';
 import RouteDetailSheet, { PANEL_WIDTH } from './Map/RouteDetailSheet';
+import DraftList from './Map/DraftList';
 import { WIDE } from '../constants/theme';
 import { useRoutes } from '../context/RouteContext';
 import { linePoints } from '../utils/routes';
@@ -99,7 +100,8 @@ export default function AppMap({ navigation }) {
   const mapRef = useRef(null);
   const mapHeight = useRef(0);
   const wide = useWindowDimensions().width >= WIDE;
-  const { routes, routesError } = useRoutes();
+  const { routes, routesError, drafts } = useRoutes();
+  const [draftsOpen, setDraftsOpen] = useState(false);
   const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? null;
@@ -351,6 +353,17 @@ export default function AppMap({ navigation }) {
         )}
       </TouchableOpacity>
 
+      {mode === 'commute' && !selectedRoute && drafts.length > 0 && (
+        <TouchableOpacity style={styles.draftsBtn} onPress={() => setDraftsOpen(true)} accessibilityRole="button">
+          <Text style={styles.draftsText}>Drafts ({drafts.length})</Text>
+        </TouchableOpacity>
+      )}
+      <DraftList
+        visible={draftsOpen}
+        onClose={() => setDraftsOpen(false)}
+        onOpen={(draftId) => { setDraftsOpen(false); navigation.navigate('RouteForm', { draftId }); }}
+      />
+
       {mode === 'commute' && !selectedRoute && (
         <TouchableOpacity style={styles.addSpotBtn} onPress={() => navigation.navigate('RouteForm')}>
           <Text style={styles.addSpotText}>+ Add a spot</Text>
@@ -478,6 +491,11 @@ const styles = StyleSheet.create({
     position: 'absolute', bottom: 24, alignSelf: 'center', minHeight: 48, justifyContent: 'center',
     backgroundColor: '#f0a500', borderRadius: 24, paddingHorizontal: 24, elevation: 5,
   },
+  draftsBtn: {
+    position: 'absolute', bottom: 82, alignSelf: 'center', minHeight: 44, justifyContent: 'center',
+    backgroundColor: '#0A2416', borderRadius: 22, paddingHorizontal: 20, elevation: 5,
+  },
+  draftsText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   addSpotText: { color: '#000', fontSize: 15, fontWeight: '700' },
 
   locateBtn: {

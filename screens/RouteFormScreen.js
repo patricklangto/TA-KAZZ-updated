@@ -59,12 +59,13 @@ function SmallBtn({ text, label, onPress }) {
 }
 
 export default function RouteFormScreen({ navigation, route: { params } }) {
-  const { routes, saveRoute } = useRoutes();
-  const [route, setRoute] = useState(() => routes.find((r) => r.id === params?.routeId) ?? EMPTY);
-  const [fares, setFares] = useState(() => initialFares(route));
+  const { routes, saveRoute, drafts, saveDraft, deleteDraft } = useRoutes();
+  const [draft] = useState(() => drafts.find((d) => d.id === params?.draftId));
+  const [route, setRoute] = useState(() => draft?.route ?? routes.find((r) => r.id === params?.routeId) ?? EMPTY);
+  const [fares, setFares] = useState(() => draft?.fares ?? initialFares(route));
   const [target, setTarget] = useState(null); // 'start', 'end' or a passing spot id: what a map tap places
-  const [newLabel, setNewLabel] = useState(null); // [from, to] while creating a label
-  const [photo, setPhoto] = useState(null); // base64 of a newly picked photo
+  const [newLabel, setNewLabel] = useState(draft?.newLabel ?? null); // [from, to] while creating a label
+  const [photo, setPhoto] = useState(draft?.photo ?? null); // base64 of a newly picked photo
   const wide = useWindowDimensions().width >= WIDE;
   const [saving, setSaving] = useState(false);
 
@@ -146,11 +147,23 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
     setSaving(true);
     try {
       await saveRoute(next, photo);
+      if (draft) await deleteDraft(draft.id).catch((e) => console.error('Error removing draft:', e));
       navigation.goBack();
     } catch (e) {
       console.error('Error saving route:', e);
       Alert.alert('Not saved', `Your spot could not be saved. ${saveProblem(e)}`);
       setSaving(false);
+    }
+  };
+
+  // Keeps everything as typed, without checking it
+  const keepDraft = async () => {
+    try {
+      await saveDraft({ id: draft?.id, route, fares, newLabel, photo });
+      navigation.goBack();
+    } catch (e) {
+      console.error('Error saving draft:', e);
+      Alert.alert('Draft not saved', 'There may be no space left on this device. Delete an old draft and try again.');
     }
   };
 
@@ -164,7 +177,10 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
           <Text style={styles.back}>← Back</Text>
         </TouchableOpacity>
         <Text style={styles.topTitle}>{route.id ? 'Edit spot' : 'Add a spot'}</Text>
-        <TouchableOpacity onPress={save} disabled={saving} style={[styles.topBtn, { alignItems: 'flex-end' }]}>
+        <TouchableOpacity onPress={keepDraft} disabled={saving} style={styles.topBtn}>
+          <Text style={styles.draft}>Save draft</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={save} disabled={saving} style={styles.topBtn}>
           <Text style={styles.save}>{saving ? 'Saving…' : 'Save'}</Text>
         </TouchableOpacity>
       </View>
@@ -297,10 +313,11 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bgDeep },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
-  topBtn: { width: 80, minHeight: 48, justifyContent: 'center' },
-  topTitle: { flex: 1, textAlign: 'center', color: COLORS.white, fontSize: 17, fontWeight: '700' },
+  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 },
+  topBtn: { minHeight: 48, justifyContent: 'center' },
+  topTitle: { flex: 1, color: COLORS.white, fontSize: 17, fontWeight: '700' },
   back: { color: COLORS.textLight, fontSize: 15 },
+  draft: { color: COLORS.textLight, fontSize: 14, fontWeight: '600' },
   save: { color: COLORS.accent, fontSize: 16, fontWeight: '700' },
   map: { height: '34%', overflow: 'hidden', backgroundColor: COLORS.bgInput },
   mapWide: { flex: 1, overflow: 'hidden', backgroundColor: COLORS.bgInput },

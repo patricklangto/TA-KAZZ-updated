@@ -1,5 +1,6 @@
 // context/RouteContext.js
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from '../config/firebaseconfig';
 import { collection, doc, getDoc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
@@ -13,6 +14,7 @@ export function RouteProvider({ children }) {
   const { user } = useAuth();
   const [routes, setRoutes] = useState([]);
   const [routesError, setRoutesError] = useState(false);
+  const [drafts, setDrafts] = useState([]);
 
   useEffect(() => {
     setRoutes([]);
@@ -27,6 +29,35 @@ export function RouteProvider({ children }) {
       }
     );
   }, [user]);
+
+  // Drafts of unfinished spots stay on this phone or browser, one entry each, so they work offline
+  // and need no database rules: { id, route, fares, newLabel, photo, savedAt }.
+  const draftPrefix = `spotDraft:${user?.uid}:`;
+  const byNewest = (list) => [...list].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+
+  useEffect(() => {
+    setDrafts([]);
+    if (!user) return;
+    let current = true;
+    (async () => {
+      const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(draftPrefix));
+      const entries = await AsyncStorage.multiGet(keys);
+      if (current) setDrafts(byNewest(entries.map(([, value]) => JSON.parse(value))));
+    })().catch((e) => console.error('RouteContext: error loading drafts:', e));
+    return () => { current = false; };
+  }, [user]);
+
+  // Throws when the device has no room left
+  const saveDraft = async (content) => {
+    const draft = { ...content, id: content.id ?? `d${Date.now()}`, savedAt: new Date().toISOString() };
+    await AsyncStorage.setItem(draftPrefix + draft.id, JSON.stringify(draft));
+    setDrafts((list) => byNewest([draft, ...list.filter((d) => d.id !== draft.id)]));
+  };
+
+  const deleteDraft = async (id) => {
+    await AsyncStorage.removeItem(draftPrefix + id);
+    setDrafts((list) => list.filter((d) => d.id !== id));
+  };
 
   const routeRef = (id) => doc(db, 'users', user.uid, 'routes', id);
   const photoRef = (id) => doc(db, 'users', user.uid, 'routePhotos', id);
@@ -58,7 +89,9 @@ export function RouteProvider({ children }) {
   const getPhoto = async (id) => (await getDoc(photoRef(id))).data()?.data ?? null;
 
   return (
-    <RouteContext.Provider value={{ routes, routesError, saveRoute, setDrop, deleteRoute, getPhoto }}>
+    <RouteContext.Provider value={{
+      routes, routesError, saveRoute, setDrop, deleteRoute, getPhoto, drafts, saveDraft, deleteDraft,
+    }}>
       {children}
     </RouteContext.Provider>
   );
