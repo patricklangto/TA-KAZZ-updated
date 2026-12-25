@@ -4,7 +4,6 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions
 import { COLORS, WIDE } from '../../constants/theme';
 import Icon from '../Icon';
 import VehicleTags from '../VehicleTags';
-import WalkTags from '../WalkTags';
 import { formatDistance, priceRange } from '../../utils/routes';
 
 const MAX_RIDES = 3;
@@ -14,18 +13,13 @@ export const RANGES = [
   { km: Infinity, label: 'All' },
 ];
 
-// A place to walk from and where to.
+// A place to walk from, and where the user has saved walks to.
 function WalkPlaceCard({ place, distance, onOpen }) {
   return (
     <TouchableOpacity style={styles.card} onPress={onOpen} accessibilityRole="button">
       <Text style={styles.name} numberOfLines={1}>{place.name}</Text>
       {distance != null && <Text style={styles.meta}>{formatDistance(distance)}</Text>}
-      {place.walks.map((w) => (
-        <View key={w.id} style={styles.ride}>
-          <Text style={styles.label} numberOfLines={1}>To {w.end.name}</Text>
-          <WalkTags walk={w} />
-        </View>
-      ))}
+      {place.walks.length > 0 && <Text style={styles.label} numberOfLines={1}>Your walks: {place.walks.map((w) => w.end.name).join(', ')}</Text>}
     </TouchableOpacity>
   );
 }
@@ -60,7 +54,7 @@ export default function NearbySheet({ walking, spots, shown, here, range, onRang
   return (
     <View style={[styles.sheet, wide && styles.panel]}>
       <View style={styles.header}>
-        <Text style={styles.title}>{walking ? (here ? 'Walks near you' : 'Your walks') : here ? 'Spots near you' : 'Your spots'}</Text>
+        <Text style={styles.title}>{here ? 'Spots near you' : 'Your spots'}</Text>
         <TouchableOpacity style={styles.btn} onPress={onNewSpot} accessibilityRole="button">
           <Text style={styles.newText}>{walking ? '+ Add a walk' : '+ Add a spot'}</Text>
         </TouchableOpacity>
@@ -97,7 +91,7 @@ export default function NearbySheet({ walking, spots, shown, here, range, onRang
       <FlatList
         data={shown}
         ListEmptyComponent={spots.length > 0 && (
-          <Text style={styles.empty}>{walking ? 'No walks' : 'No spots'} this close. The nearest is {spots[0].item.name}, {formatDistance(spots[0].distance)}.</Text>
+          <Text style={styles.empty}>No spots this close. The nearest is {spots[0].item.name}, {formatDistance(spots[0].distance)}.</Text>
         )}
         keyExtractor={(x) => x.item.id}
         contentContainerStyle={styles.list}

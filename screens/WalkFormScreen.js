@@ -17,7 +17,7 @@ const NO_PIN = { name: '', latitude: null, longitude: null };
 
 export default function WalkFormScreen({ navigation, route: { params } }) {
   const { walks, saveWalk } = useWalks();
-  const [walk, setWalk] = useState(() => walks.find((w) => w.id === params?.walkId) ?? EMPTY);
+  const [walk, setWalk] = useState(() => walks.find((w) => w.id === params?.walkId) ?? params?.plan ?? EMPTY);
   const [target, setTarget] = useState(null); // 'start', 'end' or the id of a point on the way: what a map tap places
   const [saving, setSaving] = useState(false);
   const wide = useWindowDimensions().width >= WIDE;

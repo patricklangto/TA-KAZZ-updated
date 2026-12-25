@@ -23,7 +23,7 @@ import NearbySheet, { RANGES } from './Map/NearbySheet';
 import PlaceSheet from './Map/PlaceSheet';
 import WalkSheet from './Map/WalkSheet';
 import { useWalks } from '../context/WalkContext';
-import { walkPlaces } from '../utils/walks';
+import { planWalk, placeAt, spotsOnWalk, walkLength, walkPlaces } from '../utils/walks';
 
 function PinMarker({ item, onPress }) {
   const [ready, setReady] = useState(false);
@@ -100,17 +100,24 @@ export default function AppMap({ navigation }) {
   const selectedPlace = places.find((p) => p.id === selectedPlaceId) ?? null;
   const { walks, walksError } = useWalks();
   const walking = mode === 'walking';
-  const walkFrom = useMemo(() => walkPlaces(walks), [walks]);
+  const walkFrom = useMemo(() => walkPlaces(walks, places), [walks, places]);
   const [walkPlaceId, setWalkPlaceId] = useState(null);
-  const [walkId, setWalkId] = useState(null);
+  const [walkId, setWalkId] = useState(null); // a saved walk
+  const [goalId, setGoalId] = useState(null); // or the place to walk to
   const walkPlace = walkFrom.find((p) => p.id === walkPlaceId) ?? null;
-  const selectedWalk = walkPlace && (walkPlace.walks.length === 1 ? walkPlace.walks[0] : walkPlace.walks.find((w) => w.id === walkId) ?? null);
-  // Commute and Walking work the same: saved things, and the places on the map where they begin
+  // Every walk the user can choose from there, with the one they saved if there is one
+  const goals = useMemo(() => (!walkPlace ? [] : walkFrom.filter((p) => p !== walkPlace).map((place) => {
+    const walk = walkPlace.walks.find((w) => placeAt(walkFrom, w.end) === place) ?? planWalk(walkPlace, place, places);
+    return { place, walk, km: walkLength(walk) };
+  }).sort((a, b) => a.km - b.km)), [walkPlace, walkFrom, places]);
+  const selectedWalk = walkPlace?.walks.find((w) => w.id === walkId) ?? goals.find((g) => g.place.id === goalId)?.walk ?? null;
+  const walkSpots = useMemo(() => (selectedWalk ? spotsOnWalk(selectedWalk, walkFrom) : []), [selectedWalk, walkFrom]);
+  // Commute and Walking work the same: what was saved, and the places on the map to begin from
   const saved = walking ? walks : routes;
   const begins = walking ? walkFrom : places;
   const selected = walking ? walkPlace : selectedRoute ?? selectedPlace;
   const browsing = mode !== 'ganap' && !selected;
-  const showNearby = browsing && nearbyOpen && saved.length > 0;
+  const showNearby = browsing && nearbyOpen && begins.length > 0;
   // The list and the pins show the same distance. Once the list is closed, that is only so for a
   // distance the user picked, and the My spots button then names it.
   const spots = nearestFirst(begins, here, (p) => p);
@@ -125,6 +132,7 @@ export default function AppMap({ navigation }) {
     setSelectedRouteId(null);
     setWalkPlaceId(null);
     setWalkId(null);
+    setGoalId(null);
     setSelectedLocation(null);
     setActiveFilter(null);
     setListSheetOpen(false);
@@ -163,7 +171,7 @@ export default function AppMap({ navigation }) {
     if (saved.some(isNew)) setNearbyRange(Infinity);
   }, [mode, saved.length, found]);
 
-  const openWalkPlace = (id) => { setWalkPlaceId(id); setWalkId(null); };
+  const openWalkPlace = (id) => { setWalkPlaceId(id); setWalkId(null); setGoalId(null); };
   const open = (place) => (walking ? openWalkPlace : setSelectedPlaceId)(place.id);
   const addNew = () => navigation.navigate(walking ? 'WalkForm' : 'RouteForm');
 
@@ -258,13 +266,13 @@ export default function AppMap({ navigation }) {
   }, [locationStatus]);
 
   // What the user should know about the map right now
-  const things = walking ? 'walks' : 'spots';
   const notices = [
-    (walking ? walksError : routesError) ? `Your ${things} could not be loaded.`
-      : !saved.length && (walking ? 'No walks yet. Add the first one, from one place to another.' : 'No spots yet. Add the first place you ride from.'),
+    routesError ? 'Your spots could not be loaded.'
+      : !begins.length && (walking ? 'No spots yet. Add one under Commute, or add a walk here.' : 'No spots yet. Add the first place you ride from.'),
+    walking && walksError && 'Your walks could not be loaded.',
     locating && 'Finding your location… Tap Allow if you are asked.',
-    locationStatus === 'off' && `Location is off, so the map shows ${saved.length ? `your ${things}` : 'Bacolod'}, not where you are.`,
-    rangeName && !nearbyOpen && !nearby.length && `No ${things} ${rangeName.toLowerCase()}. Tap "${rangeName}" to choose another distance.`,
+    locationStatus === 'off' && `Location is off, so the map shows ${begins.length ? 'your spots' : 'Bacolod'}, not where you are.`,
+    rangeName && !nearbyOpen && !nearby.length && `No spots ${rangeName.toLowerCase()}. Tap "${rangeName}" to choose another distance.`,
     here?.accuracy > 500 && `Your blue dot is an estimate and may be off by ${(here.accuracy / 1000).toFixed(1)} km.`,
   ].filter(Boolean);
 
@@ -316,7 +324,7 @@ export default function AppMap({ navigation }) {
         {mode !== 'ganap' && !selectedRoute && !selectedWalk && nearby.map(({ item: p }) => (
           <PlacePin key={p.id} place={p} onPress={() => open(p)} />
         ))}
-        {selectedWalk && <RouteOverlay key={selectedWalk.id} route={selectedWalk} walk />}
+        {selectedWalk && <RouteOverlay key={`${walkPlaceId} ${selectedWalk.id ?? goalId}`} route={selectedWalk} spots={walkSpots} walk />}
         {mode === 'commute' && selectedRoute && <RouteOverlay key={selectedRoute.id} route={selectedRoute} />}
 
         {mode === 'ganap' && visibleLocations.map((item) => (
@@ -361,10 +369,10 @@ export default function AppMap({ navigation }) {
           )}
           {!showNearby && (
             <View style={styles.bottomRow}>
-              {saved.length > 0 && (
-                <TouchableOpacity style={styles.smallBtn} onPress={openNearby} accessibilityRole="button" accessibilityLabel={rangeName ? `My ${things}, ${rangeName.toLowerCase()}` : `My ${things}`}>
+              {begins.length > 0 && (
+                <TouchableOpacity style={styles.smallBtn} onPress={openNearby} accessibilityRole="button" accessibilityLabel={rangeName ? `My spots, ${rangeName.toLowerCase()}` : 'My spots'}>
                   <Icon name="format-list-bulleted" size={18} color={COLORS.white} />
-                  <Text style={styles.smallBtnText}>{rangeName ?? `My ${things}`}</Text>
+                  <Text style={styles.smallBtnText}>{rangeName ?? 'My spots'}</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity style={[styles.smallBtn, styles.addSpotBtn]} onPress={addNew} accessibilityRole="button">
@@ -428,10 +436,13 @@ export default function AppMap({ navigation }) {
         <WalkSheet
           place={walkPlace}
           walk={selectedWalk}
-          onClose={() => (walkId ? setWalkId(null) : setWalkPlaceId(null))}
+          goals={goals}
+          spots={walkSpots}
+          onClose={() => openWalkPlace(selectedWalk ? walkPlaceId : null)}
           onOpen={setWalkId}
+          onGoal={setGoalId}
           onDeleted={() => openWalkPlace(null)}
-          onEdit={(id) => navigation.navigate('WalkForm', { walkId: id })}
+          onEdit={(params) => navigation.navigate('WalkForm', params)}
         />
       )}
 

@@ -14,8 +14,9 @@ export const PlacePin = ({ place, onPress }) => (
 );
 
 // A ride: start (green), end (red), passing spots (orange), their names, and straight lines between them.
-// `walk` = a walking route: dashed, and points without a name only shape the line.
-export default function RouteOverlay({ route, walk, onPress }) {
+// `walk` = a walking route: dashed, and points without a name only shape the line. `spots` = the places
+// passed during it, which may be beside the line.
+export default function RouteOverlay({ route, walk, spots, onPress }) {
   const line = linePoints(route).map(coord);
   const end = destination(route);
   const before = (route.before ?? []).filter(hasPin); // only in the form, a ride begins where the user boards
@@ -28,7 +29,7 @@ export default function RouteOverlay({ route, walk, onPress }) {
       {before.length > 0 && <Polyline coordinates={[...before, route.start].filter(hasPin).map(coord)} strokeColor="#f0a500" strokeWidth={5} />}
       {before.map((p) => pin(p, 'orange', p.id))}
       {hasPin(route.start) && pin(route.start, 'green', 'start')}
-      {route.passing.filter((p) => hasPin(p) && p !== end && (!walk || p.name)).map((p) => pin(p, 'orange', p.id))}
+      {(spots ?? route.passing).filter((p) => hasPin(p) && p !== end && (!walk || p.name)).map((p) => pin(p, 'orange', p.id))}
       {hasPin(end) && pin(end, 'red', `end-${end.id ?? ''}`)}
     </>
   );

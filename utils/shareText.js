@@ -14,9 +14,10 @@ const fareLine = (title, routes) => {
   return `${title}: ${known.length ? known.map((t) => `${t.commuter} ${t.text}`).join(', ') : 'not known yet'}`;
 };
 
-export function walkText(walk) {
+// `spots` = those passed on the way
+export function walkText(walk, spots = walk.passing) {
   const { set, unknown } = tagsOf(walk);
-  const passes = names(walk.passing);
+  const passes = names(spots);
   return lines([
     `Walk: ${walkName(walk)}`,
     `About ${formatKm(walkLength(walk))}`,
