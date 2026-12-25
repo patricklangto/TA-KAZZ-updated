@@ -1,10 +1,11 @@
 // context/RouteContext.js
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from '../config/firebaseconfig';
 import { collection, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 import useSynced from './useSynced';
+import { allSpots } from '../utils/routes';
 
 const RouteContext = createContext(null);
 
@@ -22,6 +23,8 @@ export function RouteProvider({ children }) {
     (snapshot) => snapshot.docs.map((d) => ({ ...d.data(), id: d.id, dropId: null })),
     []
   );
+
+  const spots = useMemo(() => allSpots(routes), [routes]);
 
   // Drafts of unfinished spots stay on this phone or browser, one entry each, so they work offline
   // and need no database rules: { id, route, fares, newLabel, photo, savedAt }.
@@ -82,7 +85,7 @@ export function RouteProvider({ children }) {
 
   return (
     <RouteContext.Provider value={{
-      routes, routesError, saveRoute, deleteRoute, getPhoto, drafts, saveDraft, deleteDraft,
+      routes, spots, routesError, saveRoute, deleteRoute, getPhoto, drafts, saveDraft, deleteDraft,
     }}>
       {children}
     </RouteContext.Provider>

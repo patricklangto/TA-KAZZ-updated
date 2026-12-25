@@ -14,8 +14,8 @@ import RoutePickerMap from '../components/Map/RoutePickerMap';
 import { useRoutes } from '../context/RouteContext';
 import { COLORS, WIDE } from '../constants/theme';
 import {
-  COMMUTERS, TRANSPORTS, destination, fareKey, hasPin, labelsOf, makeLabel, matchLabel, parseAmount,
-  saveProblem, transportsOf, validateRoute,
+  COMMUTERS, TRANSPORTS, faresOf, hasPin, labelsOf, makeLabel, matchLabel, parseAmount,
+  saveProblem, validateRoute,
 } from '../utils/routes';
 
 const NEW_LABEL = '＋ Create a new Route Label';
@@ -23,12 +23,12 @@ const MAX_PHOTO_CHARS = 900000; // a Firestore document holds at most 1 MiB
 
 const EMPTY = { title: '', label: '', start: null, end: null, passing: [], dropId: null, fares: {}, photoAt: null };
 
-// Fares are edited as text, for the end that is currently chosen.
+// Fares are edited as text.
 function initialFares(route) {
-  const rows = route.fares[fareKey(route)];
-  if (rows?.length) return rows.map((f) => ({ ...f, amount: f.amount == null ? '' : String(f.amount) }));
-  const transports = transportsOf(route);
-  return (transports.length ? transports : ['Jeep']).map((transport) => ({ transport, commuter: 'Regular', amount: '' }));
+  const rows = faresOf(route);
+  return rows.length
+    ? rows.map((f) => ({ ...f, amount: f.amount == null ? '' : String(f.amount) }))
+    : [{ transport: 'Jeep', commuter: 'Regular', amount: '' }];
 }
 
 function StopRow({ label, stop, active, onName, onPin, children }) {
@@ -64,9 +64,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
   const [draft] = useState(() => drafts.find((d) => d.id === params?.draftId));
   const [route, setRoute] = useState(() => {
     if (draft) return draft.route;
-    const saved = routes.find((r) => r.id === params?.routeId) ?? EMPTY;
-    // Opened from a commute: edit the fares to that ride's drop-off
-    return params?.dropId === undefined ? saved : { ...saved, dropId: params.dropId };
+    return routes.find((r) => r.id === params?.routeId) ?? EMPTY;
   });
   const [fares, setFares] = useState(() => draft?.fares ?? initialFares(route));
   const [target, setTarget] = useState(null); // 'start', 'end' or a passing spot id: what a map tap places
@@ -94,11 +92,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
 
   const removeStop = (id) => {
     if (target === id) setTarget(null);
-    if (route.dropId === id) setFares(initialFares({ ...route, dropId: null }));
-    setRoute((r) => {
-      const { [id]: _, ...rest } = r.fares;
-      return { ...r, passing: r.passing.filter((p) => p.id !== id), dropId: r.dropId === id ? null : r.dropId, fares: rest };
-    });
+    setRoute((r) => ({ ...r, passing: r.passing.filter((p) => p.id !== id) }));
   };
 
   const moveUp = (i) => setRoute((r) => {
@@ -143,7 +137,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
       start: cleanStop(route.start),
       end: cleanStop(route.end),
       passing: route.passing.map(cleanStop).map((p, i) => p ?? route.passing[i]),
-      fares: { ...route.fares, [fareKey(route)]: fares.map((f) => ({ ...f, amount: parseAmount(f.amount) })) },
+      fares: { ...route.fares, end: fares.map((f) => ({ ...f, amount: parseAmount(f.amount) })) },
     };
     const problem = validateRoute(next);
     if (problem) {
@@ -174,7 +168,6 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
   };
 
   const targetName = target === 'start' || target === 'end' ? `the ${target}` : 'the passing spot';
-  const drop = route.dropId ? destination(route) : null;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -183,12 +176,6 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
           <Icon name="arrow-left" size={24} />
         </TouchableOpacity>
         <Text style={styles.topTitle}>{route.id ? 'Edit spot' : 'Add a spot'}</Text>
-        <TouchableOpacity onPress={keepDraft} disabled={saving} style={styles.topBtn}>
-          <Text style={styles.draft}>Save draft</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={save} disabled={saving} style={styles.topBtn}>
-          <Text style={styles.save}>{saving ? 'Saving…' : 'Save'}</Text>
-        </TouchableOpacity>
       </View>
 
       <View style={[{ flex: 1 }, wide && { flexDirection: 'row-reverse' }]}>
@@ -260,7 +247,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
           ))}
 
           <Text style={styles.heading}>Passing spots</Text>
-          <Text style={styles.hint}>In riding order, with the names the driver or conductor calls out.</Text>
+          <Text style={styles.hint}>In riding order, with the names the driver or conductor calls out. Each one also becomes a spot you can ride from.</Text>
           {route.passing.map((p, i) => (
             <StopRow
               key={p.id}
@@ -278,8 +265,8 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
             <Text style={styles.addText}>+ passing spot</Text>
           </TouchableOpacity>
 
-          <Text style={styles.heading}>{drop ? `Fare to ${drop.name}` : 'Fare'}</Text>
-          <Text style={styles.hint}>Leave the amount empty if you don't know it. It will show as "?".</Text>
+          <Text style={styles.heading}>Fare</Text>
+          <Text style={styles.hint}>The same for every passing spot. Leave the amount empty if you don't know it.</Text>
           {fares.map((f, i) => (
             <View key={i} style={styles.row}>
               <Dropdown style={{ flex: 1 }} placeholder="Transport" value={f.transport} options={TRANSPORTS}
@@ -310,6 +297,13 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
           <TouchableOpacity style={styles.addBtn} onPress={pickPhoto}>
             <Text style={styles.addText}>{photo || route.photoAt ? 'Change photo' : '+ photo'}</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity style={styles.save} onPress={save} disabled={saving} accessibilityRole="button">
+            <Text style={styles.saveText}>{saving ? 'Saving…' : 'Save'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.draft} onPress={keepDraft} disabled={saving} accessibilityRole="button">
+            <Text style={styles.addText}>Save draft</Text>
+          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
       </View>
@@ -322,8 +316,9 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 },
   topBtn: { minHeight: 48, justifyContent: 'center' },
   topTitle: { flex: 1, color: COLORS.white, fontSize: 17, fontWeight: '700' },
-  draft: { color: COLORS.textLight, fontSize: 14, fontWeight: '600' },
-  save: { color: COLORS.accent, fontSize: 16, fontWeight: '700' },
+  save: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: COLORS.accent, marginTop: 16 },
+  saveText: { color: COLORS.black, fontSize: 15, fontWeight: '700' },
+  draft: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: COLORS.accent },
   map: { height: '34%', overflow: 'hidden', backgroundColor: COLORS.bgInput },
   mapWide: { flex: 1, overflow: 'hidden', backgroundColor: COLORS.bgInput },
   formWide: { width: 440 },

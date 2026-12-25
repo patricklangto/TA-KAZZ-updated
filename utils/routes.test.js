@@ -26,11 +26,15 @@ assert.deepEqual(r.transportsOf(route), ['Jeep', 'Bus']);
 assert.equal(r.priceRange(route), '₱11 – ₱14');
 assert.equal(r.fareFor(route, 'Bus', 'PWD'), null);
 
-// Dropping at a passing spot ends the line there, and the fare is unknown until entered.
+// Dropping at a passing spot ends the line there, for the same fare.
 const drop = { ...route, dropId: 'BPI Libertad' };
 assert.equal(r.destination(drop).name, 'BPI Libertad');
 assert.deepEqual(names(drop), ['City Heights', 'BPI Libertad']);
-assert.equal(r.priceRange(drop), '₱?');
+assert.equal(r.priceRange(drop), '₱11 – ₱14');
+// Fares an earlier version kept for a passing spot are only used when there are no others.
+const old = [{ transport: 'Jeep', commuter: 'Regular', amount: 9 }];
+assert.equal(r.priceRange({ ...drop, fares: { ...route.fares, 'BPI Libertad': old } }), '₱11 – ₱14');
+assert.equal(r.priceRange({ ...route, fares: { 'BPI Libertad': old } }), '₱9');
 assert.deepEqual(r.transportsOf(drop), ['Jeep', 'Bus']);
 // A drop that no longer exists falls back to the real end.
 assert.equal(r.destination({ ...route, dropId: 'gone' }).name, 'Central Market');
@@ -60,6 +64,22 @@ assert.equal(r.nearestFirst([far, near], null)[0].distance, null);
 assert.equal(r.boardingPoint({ ...route, start: null }).name, 'Central Market');
 assert.equal(r.destination(r.rideRoute({ id: 'x', routeId: 'near', dropId: 'BPI Libertad' }, [near])).name, 'BPI Libertad');
 assert.equal(r.rideRoute({ id: 'x', routeId: 'gone', dropId: null }, [near]), null);
+// Passing spots are spots too
+const saved = { ...route, id: 'a' };
+const spots = r.allSpots([saved]);
+assert.deepEqual(spots.map((s) => s.title), ['City Height Shell', 'BPI Libertad', 'BDO Libertad']);
+assert.deepEqual(names(spots[1]), ['BPI Libertad', 'BDO Libertad', 'Central Market']);
+assert.equal(r.priceRange(spots[1]), '₱11 – ₱14');
+const onRide = r.rideRoute({ id: 'x', routeId: spots[1].id, dropId: 'BDO Libertad' }, [saved]);
+assert.deepEqual(names(onRide), ['BPI Libertad', 'BDO Libertad']);
+assert.equal(r.rideRoute({ id: 'x', routeId: 'a/gone', dropId: null }, [saved]), null);
+// The same ride from the same place is listed once, another label or end separately.
+const overlap = { ...saved, id: 'b', title: 'Mine', start: pin('BPI', 2), passing: [pin('BDO', 3)] };
+assert.deepEqual(r.allSpots([saved, overlap]).map((s) => s.title), ['City Height Shell', 'Mine', 'BDO Libertad']);
+assert.equal(r.allSpots([saved, { ...overlap, label: 'Other' }]).length, 5);
+assert.equal(r.allSpots([saved, { ...overlap, end: pin('Elsewhere', 9) }]).length, 5);
+// With no end, the last passing spot leads nowhere.
+assert.equal(r.allSpots([{ ...saved, end: null }]).length, 2);
 // Totals
 const ride = (fares) => ({ ...route, fares: { end: fares.map(([transport, commuter, amount]) => ({ transport, commuter, amount })) } });
 const a = ride([['Bus', 'Regular', 14], ['Jeep', 'Regular', 12], ['Jeep', 'Student', 11]]);

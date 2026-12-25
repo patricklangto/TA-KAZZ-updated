@@ -34,7 +34,7 @@ export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
     Alert.alert(what, saveProblem(e));
   };
 
-  const confirmDelete = () => Alert.alert('Delete spot', `Delete "${route.title}"?`, [
+  const confirmDelete = () => Alert.alert('Delete spot', `Delete "${route.title}"${route.passing.length ? ' and its passing spots' : ''}?`, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Delete', style: 'destructive', onPress: () => deleteRoute(route.id).then(onClose, failed('Not deleted')) },
   ]);
@@ -59,6 +59,10 @@ export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
         <View style={styles.stopRow}><Icon name="map-marker" color="#3fae5a" /><Text style={styles.text}>{route.start?.name ?? 'No start set'}</Text></View>
         <View style={styles.stopRow}><Icon name="map-marker" color="#ff5a4d" /><Text style={styles.text}>{end?.name ?? 'No end set'}</Text></View>
 
+        {route.parentId && (
+          <Text style={styles.hint}>Passing spot of {route.parentTitle}. Editing opens that spot.</Text>
+        )}
+
         {photo && (
           <TouchableOpacity onPress={() => setFullPhoto(true)} accessibilityRole="button" accessibilityLabel="Show the whole photo">
             <Image source={photo} style={styles.photo} />
@@ -79,9 +83,11 @@ export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
           <Text style={styles.editText}>+ Add to a commute</Text>
         </TouchableOpacity>
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.delete} onPress={confirmDelete}>
-            <Text style={styles.deleteText}>Delete</Text>
-          </TouchableOpacity>
+          {!route.parentId && (
+            <TouchableOpacity style={styles.delete} onPress={confirmDelete}>
+              <Text style={styles.deleteText}>Delete</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={styles.edit} onPress={onEdit}>
             <Text style={styles.editOnlyText}>Edit spot and fares</Text>
           </TouchableOpacity>
@@ -109,6 +115,7 @@ const styles = StyleSheet.create({
   close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 18, paddingTop: 8, paddingBottom: 28, gap: 6 },
   text: { color: COLORS.white, fontSize: 14 },
+  hint: { color: COLORS.textMuted, fontSize: 12 },
   stopRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   photo: { width: '100%', height: 130, borderRadius: 12, marginTop: 6 },
   heading: { color: COLORS.white, fontSize: 15, fontWeight: '700', marginTop: 14 },

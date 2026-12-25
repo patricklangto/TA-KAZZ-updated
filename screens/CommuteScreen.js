@@ -57,7 +57,7 @@ function Ride({ number, route, onDrop, onEdit, onRemove }) {
 
 export default function CommuteScreen({ navigation, route: { params } }) {
   const { quick, commutes, startQuick, addRide, removeRide, setRideDrop, deleteCommute } = useCommutes();
-  const { routes } = useRoutes();
+  const { routes, spots } = useRoutes();
   const [picking, setPicking] = useState(false);
   const { here } = useMyLocation();
   const wide = useWindowDimensions().width >= WIDE;
@@ -111,7 +111,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
               number={i + 1}
               route={route}
               onDrop={(dropId) => setRideDrop(commute.id, ride.id, dropId).catch(failed('Drop-off not changed'))}
-              onEdit={() => navigation.navigate('RouteForm', { routeId: ride.routeId, dropId: ride.dropId })}
+              onEdit={() => navigation.navigate('RouteForm', { routeId: route.parentId ?? route.id })}
               onRemove={() => removeRide(commute.id, ride.id).catch(failed('Not removed'))}
             />
           ))}
@@ -136,7 +136,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
             </View>
             {(last || here) && <Text style={styles.small}>Nearest to {last ? last.name : 'you'} first.</Text>}
             <FlatList
-              data={nearestFirst(routes, last ?? here)}
+              data={nearestFirst(spots, last ?? here)}
               ListEmptyComponent={<Text style={styles.text}>No spots yet. Add one on the map first.</Text>}
               keyExtractor={(x) => x.route.id}
               renderItem={({ item }) => (

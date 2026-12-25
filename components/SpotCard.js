@@ -15,6 +15,7 @@ export default function SpotCard({ route, distance, onPress, onAdd }) {
           {[distance == null ? null : formatDistance(distance), transportsOf(route).join(', '), priceRange(route)]
             .filter(Boolean).join('  ·  ')}
         </Text>
+        {route.parentId && <Text style={styles.parent} numberOfLines={1}>Passing spot of {route.parentTitle}</Text>}
       </TouchableOpacity>
       {onAdd && (
         <TouchableOpacity style={styles.add} onPress={onAdd} accessibilityRole="button" accessibilityLabel={`Add ${route.title} to a commute`}>
@@ -31,6 +32,7 @@ const styles = StyleSheet.create({
   title: { color: COLORS.white, fontSize: 15, fontWeight: '700' },
   label: { color: COLORS.accent, fontSize: 13, fontWeight: '600', marginTop: 1 },
   meta: { color: COLORS.textLight, fontSize: 12, marginTop: 3 },
+  parent: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
   add: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: COLORS.accent },
   addText: { color: COLORS.accent, fontSize: 13, fontWeight: '700' },
 });

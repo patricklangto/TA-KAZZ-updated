@@ -86,7 +86,7 @@ export default function AppMap({ navigation }) {
   const mapRef = useRef(null);
   const mapHeight = useRef(0);
   const wide = useWindowDimensions().width >= WIDE;
-  const { routes, routesError, drafts } = useRoutes();
+  const { routes, spots, routesError, drafts } = useRoutes();
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [nearbyOpen, setNearbyOpen] = useState(false);
   const [adding, setAdding] = useState(null); // the spot being added to a commute
@@ -96,7 +96,10 @@ export default function AppMap({ navigation }) {
   const goToMe = useRef(false); // the locate button was tapped before the position was known
   const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
-  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? null;
+  const selectedRoute = spots.find((r) => r.id === selectedRouteId) ?? null;
+  // The open spot shows its passing spots itself.
+  const pins = spots.filter((r) => !selectedRoute || r === selectedRoute
+    || (r.parentId ?? r.id) !== (selectedRoute.parentId ?? selectedRoute.id));
   const showNearby = mode === 'commute' && nearbyOpen && !selectedRoute && routes.length > 0;
   const panelOpen = !!selectedRoute || showNearby;
 
@@ -127,10 +130,10 @@ export default function AppMap({ navigation }) {
   const showAround = (listOpen) => {
     if (mode !== 'commute' || selectedRoute) return;
     const added = routes.find((r) => Date.now() - Date.parse(r.createdAt) < 10000);
-    const near = here && nearestFirst(routes, here)[0];
+    const near = here && nearestFirst(spots, here)[0];
     const points = here
       ? [here, ...(near?.distance < 5 ? [boardingPoint(near.route)] : []), ...(added ? [boardingPoint(added)] : [])]
-      : routes.map(boardingPoint);
+      : spots.map(boardingPoint);
     showPoints(points, wide
       ? { top: 130, right: 60, bottom: 160, left: (listOpen ? PANEL_WIDTH : 0) + 60 }
       : { top: 130, right: 60, bottom: listOpen ? mapHeight.current * 0.44 + 20 : 190, left: 60 });
@@ -284,7 +287,7 @@ export default function AppMap({ navigation }) {
         showsUserLocationButton={false} 
   showsMyLocationButton={false}
       >
-        {mode === 'commute' && routes.map((r) => (
+        {mode === 'commute' && pins.map((r) => (
           <RouteOverlay
             key={r.id}
             route={r}
@@ -367,7 +370,7 @@ export default function AppMap({ navigation }) {
 
       {showNearby && (
         <NearbySheet
-          routes={routes}
+          routes={spots}
           here={here}
           onClose={() => setNearbyOpen(false)}
           onOpen={(r) => setSelectedRouteId(r.id)}
@@ -399,7 +402,7 @@ export default function AppMap({ navigation }) {
         <RouteDetailSheet
           route={selectedRoute}
           onClose={() => setSelectedRouteId(null)}
-          onEdit={() => navigation.navigate('RouteForm', { routeId: selectedRoute.id })}
+          onEdit={() => navigation.navigate('RouteForm', { routeId: selectedRoute.parentId ?? selectedRoute.id })}
           onAdd={() => setAdding(selectedRoute)}
         />
       )}

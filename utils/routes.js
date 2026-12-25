@@ -1,19 +1,21 @@
 // Pure helpers for commute routes, no React or Firebase, so `node utils/routes.test.js` can check them.
 //
 // Route shape:
-// { id, title, label, start, end, passing: [stop], dropId, fares: { [stopId]: [{ transport, commuter, amount }] } }
+// { id, title, label, start, end, passing: [stop], dropId, fares: { end: [{ transport, commuter, amount }] } }
 // start / end / stop = { name, latitude, longitude }, passing stops also have an id.
 // dropId = the passing spot where a commute's ride gets off, null = the real end. A saved spot never
-// has one. Fares are kept per drop-off.
+// has one. A spot has one set of fares, also for its passing spots. Spots saved by an earlier version may
+// still hold others under a passing spot's id.
 export const TRANSPORTS = ['Jeep', 'Bus'];
 export const COMMUTERS = ['Regular', 'Student', 'PWD'];
-export const END = 'end';
 
 export const hasPin = (p) => p?.latitude != null && p?.longitude != null;
 
 const dropIndex = (route) => route.passing.findIndex((p) => p.id === route.dropId);
 
-export const fareKey = (route) => (dropIndex(route) >= 0 ? route.dropId : END);
+export const faresOf = (route) => (route.fares.end?.length
+  ? route.fares.end
+  : Object.values(route.fares).find((list) => list.length) ?? []);
 
 export const destination = (route) => route.passing[dropIndex(route)] ?? route.end;
 
@@ -25,16 +27,16 @@ export function linePoints(route) {
 }
 
 export function transportsOf(route) {
-  const used = new Set(Object.values(route.fares).flat().map((f) => f.transport));
+  const used = new Set(faresOf(route).map((f) => f.transport));
   return TRANSPORTS.filter((t) => used.has(t));
 }
 
-// Fare to the chosen end, null = not known yet (shown as "?").
+// Null = not known yet (shown as "?").
 export const fareFor = (route, transport, commuter) =>
-  route.fares[fareKey(route)]?.find((f) => f.transport === transport && f.commuter === commuter)?.amount ?? null;
+  faresOf(route).find((f) => f.transport === transport && f.commuter === commuter)?.amount ?? null;
 
 export function priceRange(route) {
-  const known = (route.fares[fareKey(route)] ?? []).map((f) => f.amount).filter((a) => a != null);
+  const known = faresOf(route).map((f) => f.amount).filter((a) => a != null);
   if (!known.length) return '₱?';
   const min = Math.min(...known);
   const max = Math.max(...known);
@@ -72,7 +74,7 @@ export function validateRoute(route) {
     if (!hasPin(p)) return `Pin "${p.name.trim()}" on the map.`;
   }
   const seen = new Set();
-  for (const f of route.fares[fareKey(route)] ?? []) {
+  for (const f of faresOf(route)) {
     if (Number.isNaN(f.amount)) return 'Fares must be numbers, like 14 or 14.50.';
     const k = `${f.transport} ${f.commuter}`;
     if (seen.has(k)) return `There are two ${k} fares. Remove one.`;
@@ -107,9 +109,46 @@ export function nearestFirst(routes, from) {
     .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
 }
 
+// The same route boarded at one of its passing spots. It is worked out from the saved spot and never
+// stored, so it always follows that spot's edits. Its id is "<spot id>/<passing spot id>".
+function boardAt(route, stopId) {
+  const i = route.passing.findIndex((p) => p.id === stopId);
+  return i < 0 ? null : {
+    ...route,
+    id: `${route.id}/${stopId}`,
+    parentId: route.id,
+    parentTitle: route.title,
+    title: route.passing[i].name,
+    start: route.passing[i],
+    passing: route.passing.slice(i + 1),
+    photoAt: null, // the photo shows the saved spot's landmark
+  };
+}
+
+const NEAR_KM = 0.05;
+const samePlace = (a, b) => (hasPin(a) && hasPin(b) ? distanceKm(a, b) < NEAR_KM : hasPin(a) === hasPin(b));
+
+// Every place the user can ride from: the saved spots and their passing spots. A passing spot is left
+// out when the same ride (label and end) can already be taken from that place.
+export function allSpots(routes) {
+  const spots = [...routes];
+  for (const route of routes) {
+    for (const stop of route.passing) {
+      const spot = boardAt(route, stop.id);
+      const ridesOn = hasPin(spot.end) || spot.passing.length > 0;
+      const known = spots.some((s) => s.label === spot.label
+        && samePlace(s.end, spot.end) && samePlace(boardingPoint(s), spot.start));
+      if (hasPin(stop) && ridesOn && !known) spots.push(spot);
+    }
+  }
+  return spots;
+}
+
 // The spot of a commute's ride, ending at that ride's own drop-off. Null when the spot was deleted.
 export function rideRoute(ride, routes) {
-  const route = routes.find((r) => r.id === ride.routeId);
+  const [routeId, stopId] = ride.routeId.split('/');
+  const saved = routes.find((r) => r.id === routeId);
+  const route = saved && stopId ? boardAt(saved, stopId) : saved;
   return route ? { ...route, dropId: ride.dropId, rideId: ride.id } : null;
 }
 
