@@ -10,7 +10,7 @@ import { destination, rideRoute } from '../utils/routes';
 // The commutes in the Planner.
 export default function CommuteList({ navigation }) {
   const { commutes } = useCommutes();
-  const { routes } = useRoutes();
+  const { places } = useRoutes();
 
   if (!commutes.length) {
     return (
@@ -28,14 +28,14 @@ export default function CommuteList({ navigation }) {
     <TouchableOpacity key={c.id} style={styles.card} onPress={() => navigation.navigate('Commute', { commuteId: c.id })} accessibilityRole="button">
       <Text style={styles.title}>{c.title}</Text>
       {c.rides.map((ride, i) => {
-        const route = rideRoute(ride, routes);
+        const route = rideRoute(ride, places);
         return (
           <Text key={ride.id} style={styles.ride} numberOfLines={1}>
             {i + 1}. {route ? `${route.title} to ${destination(route)?.name ?? 'no drop-off set'}` : 'Deleted spot'}
           </Text>
         );
       })}
-      <TotalFare routes={c.rides.map((ride) => rideRoute(ride, routes))} />
+      <TotalFare routes={c.rides.map((ride) => rideRoute(ride, places))} />
     </TouchableOpacity>
   ));
 }

@@ -109,87 +109,190 @@ export function nearestFirst(items, from, pointOf = boardingPoint) {
     .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
 }
 
-// The same route boarded at one of its passing spots. It is worked out from the saved spot and never
-// stored, so it always follows that spot's edits. Its id is "<spot id>/<passing spot id>".
-function boardAt(route, stopId) {
-  const i = route.passing.findIndex((p) => p.id === stopId);
-  return i < 0 ? null : {
-    ...route,
-    id: `${route.id}/${stopId}`,
-    parentId: route.id,
-    parentTitle: route.title,
-    title: route.passing[i].name,
-    start: route.passing[i],
-    passing: route.passing.slice(i + 1),
-    photoAt: null, // the photo shows the saved spot's landmark
-  };
-}
-
-// Every ride the user can board: the saved spots, and each of their passing spots.
-export const allSpots = (routes) => [
-  ...routes,
-  ...routes.flatMap((route) => route.passing
-    .filter(hasPin)
-    .map((stop) => boardAt(route, stop.id))
-    .filter((spot) => hasPin(spot.end) || spot.passing.length > 0)),
-];
-
 const nameKey = (name) => (name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 // Pins on the same corner are one place whatever they are called. The two sides of a road, or a
 // pin that is a little off, are one place when they have the same name.
 const SAME_CORNER_KM = 0.03;
 const SAME_NAME_KM = 0.3;
-function samePlace(a, b, namesOf = (p) => [p.name]) {
-  const km = distanceKm(a, b);
-  if (km < SAME_CORNER_KM) return true;
-  const names = namesOf(b).map(nameKey);
-  return km < SAME_NAME_KM && namesOf(a).map(nameKey).some((n) => n && names.includes(n));
-}
+const samePlace = (place, stop) => {
+  const km = distanceKm(place, stop);
+  return km < SAME_CORNER_KM || (km < SAME_NAME_KM && stop.names.some((n) => nameKey(n) && place.names.includes(nameKey(n))));
+};
 
-// Whether two rides from one place, with the same label, go the same way: they share a later stop,
-// or else their last stops lie on the same side of the place.
-function sameDirection(a, b) {
-  const [from, ...restA] = linePoints(a);
-  const [, ...restB] = linePoints(b);
-  if (!restA.length || !restB.length) return true;
-  if (restA.some((p) => restB.some((q) => samePlace(p, q)))) return true;
-  const [endA, endB] = [restA.at(-1), restB.at(-1)];
-  return (endA.latitude - from.latitude) * (endB.latitude - from.latitude)
-    + (endA.longitude - from.longitude) * (endB.longitude - from.longitude) > 0;
-}
-
-// Groups the spots into places: [{ id, name, latitude, longitude, rides, older }]. When the user added
-// the same label more than once in the same direction, `rides` has the latest one. A saved spot that
-// was replaced that way is in `older`, so it can still be opened.
-export function placesOf(spots) {
-  const places = [];
-  for (const spot of spots) {
-    const { latitude, longitude, name } = boardingPoint(spot);
-    const at = { latitude, longitude, names: [spot.title, name] };
-    const place = places.find((p) => samePlace(p, at, (x) => x.names));
-    if (place) place.all.push(spot);
-    else places.push({ ...at, id: spot.id, name: spot.title, all: [spot] });
-  }
-  return places.map(({ all, names, ...place }) => {
-    const rides = [];
-    const older = [];
-    for (const spot of [...all].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))) {
-      const replaced = rides.some((r) => r.label === spot.label && sameDirection(r, spot)
-        && transportsOf(spot).every((t) => transportsOf(r).includes(t)));
-      if (!replaced) rides.push(spot);
-      else if (!spot.parentId) older.push(spot);
-    }
-    return { ...place, rides, older };
+// A saved spot's pinned stops in riding order. `refs` name a stop: "<spot id>" is where the user
+// boards, "<spot id>/<passing spot id>" and "<spot id>/end" the others. Commutes store these.
+function stopsOf(route) {
+  const stop = (p, refs, boards) => ({
+    name: p.name, latitude: p.latitude, longitude: p.longitude, refs, names: boards ? [route.title, p.name] : [p.name],
   });
+  const hasStart = hasPin(route.start);
+  return [
+    ...(hasStart ? [stop(route.start, [route.id], true)] : []),
+    ...route.passing.filter(hasPin).map((p) => stop(p, [`${route.id}/${p.id}`])),
+    ...(hasPin(route.end) ? [stop(route.end, [...(hasStart ? [] : [route.id]), `${route.id}/end`], !hasStart)] : []),
+  ];
 }
 
-// The spot of a commute's ride, ending at that ride's own drop-off. Null when the spot was deleted.
-export function rideRoute(ride, routes) {
-  const [routeId, stopId] = ride.routeId.split('/');
-  const saved = routes.find((r) => r.id === routeId);
-  const route = saved && stopId ? boardAt(saved, stopId) : saved;
-  return route ? { ...route, dropId: ride.dropId, rideId: ride.id } : null;
+// The cosine of the angle between two directions: 1 = the same way, -1 = opposite.
+function heading(fromA, toA, fromB, toB) {
+  const v = (p, q) => [q.latitude - p.latitude, q.longitude - p.longitude];
+  const [a, b] = [v(fromA, toA), v(fromB, toB)];
+  return (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1);
+}
+
+// Joins two lists of stops with the same label into one, or returns null when they don't share a
+// place or go opposite ways. Stops that only one list has are placed by their distance.
+// ponytail: two variants of a label through different streets, meeting again later, become one mixed list
+function joinStops(a, b) {
+  const placesB = b.map((s) => s.place);
+  const shared = a.filter((s) => placesB.includes(s.place)).map((s) => [a.indexOf(s), placesB.indexOf(s.place)]);
+  if (!shared.length || shared.some(([, j], n) => n && j <= shared[n - 1][1])) return null;
+
+  if (shared.length === 1 && a.length > 1 && b.length > 1) {
+    const [[i, j]] = shared;
+    const [first, second] = i === a.length - 1 && j === 0 ? [a, b] : [b, a];
+    const chained = (i === a.length - 1 && j === 0) || (i === 0 && j === b.length - 1);
+    // One starts where the other ends: it goes on, unless it turns back towards the beginning.
+    const sameWay = chained
+      ? distanceKm(first[0], second.at(-1)) > distanceKm(first[0], second[0])
+      : heading(a[0], a.at(-1), b[0], b.at(-1)) > 0;
+    if (!sameWay) return null;
+  }
+
+  const between = (listA, listB, from) => {
+    const [x, y] = [[...listA], [...listB]];
+    const merged = [];
+    while (x.length && y.length) merged.push((distanceKm(from, x[0]) <= distanceKm(from, y[0]) ? x : y).shift());
+    return [...merged, ...x, ...y];
+  };
+  // Beyond the shared part both may go on, but only roughly the same way.
+  const split = (x, y, from) => x && y && heading(from, x, from, y) < 0.5;
+  const [i0, j0] = shared[0];
+  const [iN, jN] = shared.at(-1);
+  if (split(i0 && a[0], j0 && b[0], a[i0]) || split(a[iN + 1] && a.at(-1), b[jN + 1] && b.at(-1), a[iN])) return null;
+
+  const stops = between(a.slice(0, i0).reverse(), b.slice(0, j0).reverse(), a[i0]).reverse();
+  shared.forEach(([i, j], n) => {
+    const [nextI, nextJ] = shared[n + 1] ?? [];
+    stops.push({ ...a[i], refs: [...a[i].refs, ...b[j].refs] }, ...between(a.slice(i + 1, nextI), b.slice(j + 1, nextJ), a[i]));
+  });
+  return stops;
+}
+
+// Fares from where the user boards, the same at every later stop. `spots` come best first, and the
+// others fill in what it doesn't have, such as another vehicle.
+function joinFares(spots) {
+  const rows = new Map();
+  for (const f of spots.flatMap(faresOf)) {
+    const key = `${f.transport} ${f.commuter}`;
+    if (rows.get(key)?.amount == null) rows.set(key, f);
+  }
+  return [...rows.values()];
+}
+
+// Works out the user's whole network from the saved spots. Nothing of it is stored, so it follows
+// every edit, and a new spot makes the routes it links up with longer.
+// places: [{ id, name, latitude, longitude, spots, photoId, rides }]
+// A ride has the shape of a route, from that place to the last stop known for its label, plus
+// `spots` (the saved spots it is made of) and `spotId` (the one its fares come from).
+export function buildNetwork(routes) {
+  const saved = [...routes].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')); // latest first
+  const lists = saved.map((spot) => ({ spot, stops: stopsOf(spot) }));
+
+  // 1. Places. Where the user boards goes first, so a place is named after its spot. The oldest go
+  // first too, so a place keeps its name and id when spots are added.
+  const places = [];
+  const all = [...lists].reverse().flatMap((l) => l.stops);
+  const boards = (stop) => stop.names.length > 1;
+  for (const stop of [...all.filter(boards), ...all.filter((s) => !boards(s))]) {
+    const matches = places.filter((p) => samePlace(p, stop));
+    let place = matches.sort((a, b) => distanceKm(a, stop) - distanceKm(b, stop))[0];
+    if (!place) {
+      place = {
+        id: stop.refs[0], name: stop.names[0], latitude: stop.latitude, longitude: stop.longitude,
+        names: stop.names.map(nameKey), spots: [], rides: [],
+      };
+      places.push(place);
+    }
+    stop.place = place;
+    if (boards(stop)) place.spots.unshift(saved.find((s) => s.id === stop.refs[0]));
+  }
+
+  // 2. Lines: one per label and direction
+  const lines = lists.map(({ spot, stops }) => ({
+    label: spot.label,
+    spots: [spot],
+    stops: stops.filter((s, i) => {
+      const twice = s.place === stops[i - 1]?.place;
+      if (twice) stops[i - 1].refs.push(...s.refs);
+      return !twice;
+    }),
+  }));
+  const loops = ({ stops }) => new Set(stops.map((s) => s.place)).size < stops.length;
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const [a, b] = [lines[i], lines[j]];
+      const stops = a.label === b.label && !loops(a) && !loops(b) ? joinStops(a.stops, b.stops) : null;
+      if (stops) {
+        lines[i] = { ...a, stops, spots: [...a.spots, ...b.spots] };
+        lines.splice(j, 1);
+        j = i; // the longer line may now reach others
+      }
+    }
+  }
+
+  // 3. The rides at each place
+  for (const line of lines) {
+    line.stops.forEach((stop, i) => {
+      const { place, refs } = stop;
+      const later = line.stops.slice(i + 1);
+      const boarded = line.spots.filter((s) => refs.includes(s.id));
+      if (!later.length && !boarded.length) return;
+      if (place.rides.some((r) => r.line === line)) return; // a loop comes by twice
+      const passing = line.spots.filter((s) => !boarded.includes(s) && refs.some((ref) => ref.startsWith(`${s.id}/`)));
+      const [best] = [...boarded, ...passing];
+      const own = (list) => list.find((ref) => ref.split('/')[0] === best.id) ?? list[0];
+      const point = ({ name, latitude, longitude, refs: r }) => ({ id: own(r), name, latitude, longitude });
+      const stops = later.map(point);
+      place.rides.push({
+        id: own(refs),
+        spotId: best.id,
+        title: place.name,
+        label: line.label,
+        start: point(stop),
+        end: stops.at(-1) ?? null,
+        passing: stops.slice(0, -1),
+        dropId: null,
+        fares: { end: joinFares([...boarded, ...passing]) },
+        spots: line.spots,
+        stopRefs: later.map((s) => s.refs),
+        refs,
+        line,
+      });
+    });
+  }
+  return places
+    .filter((p) => p.rides.length)
+    .map(({ names, ...p }) => ({
+      ...p,
+      photoId: p.spots.find((s) => s.photoAt)?.id ?? null,
+      rides: p.rides.sort((a, b) => a.label.localeCompare(b.label)),
+    }));
+}
+
+// What a commute stores for a ride. The drop-off is always named, so it stays when the route grows.
+export const toRide = (route) => ({ routeId: route.id, dropId: route.end?.id ?? null });
+
+// The route of a commute's ride, ending at that ride's own drop-off. Null when the spot was deleted.
+export function rideRoute(ride, places) {
+  const route = places.flatMap((p) => p.rides).find((r) => r.refs.includes(ride.routeId));
+  if (!route) return null;
+  // Earlier versions stored a passing spot's id alone, or null for the spot's own end.
+  const spotId = ride.routeId.split('/')[0];
+  const drop = ride.dropId?.includes('/') ? ride.dropId : `${spotId}/${ride.dropId ?? 'end'}`;
+  const i = route.stopRefs.findIndex((refs) => refs.includes(drop));
+  return { ...route, dropId: route.passing[i]?.id ?? null, rideId: ride.id };
 }
 
 // Adds up a commute's fares per commuter type. `routes` are its rides, null for a deleted spot.

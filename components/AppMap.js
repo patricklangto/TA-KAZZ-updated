@@ -87,7 +87,7 @@ export default function AppMap({ navigation }) {
   const mapRef = useRef(null);
   const mapHeight = useRef(0);
   const wide = useWindowDimensions().width >= WIDE;
-  const { routes, spots, places, routesError, drafts } = useRoutes();
+  const { routes, places, routesError, drafts } = useRoutes();
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [nearbyOpen, setNearbyOpen] = useState(false);
   const [adding, setAdding] = useState(null); // the spot being added to a commute
@@ -97,18 +97,11 @@ export default function AppMap({ navigation }) {
   const goToMe = useRef(false); // the locate button was tapped before the position was known
   const [mode, setMode] = useState('commute'); // 'commute' or 'hiking'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
-  const selectedRoute = spots.find((r) => r.id === selectedRouteId) ?? null;
+  const selectedRoute = places.flatMap((p) => p.rides).find((r) => r.id === selectedRouteId) ?? null;
   const [selectedPlaceId, setSelectedPlaceId] = useState(null);
   const selectedPlace = places.find((p) => p.id === selectedPlaceId) ?? null;
   const showNearby = mode === 'commute' && nearbyOpen && !selectedRoute && !selectedPlace && routes.length > 0;
   const panelOpen = !!selectedRoute || !!selectedPlace || showNearby;
-
-  // A place with a single ride opens that ride.
-  const openPlace = (place) => {
-    const single = place.rides.length + place.older.length === 1;
-    setSelectedPlaceId(single ? null : place.id);
-    setSelectedRouteId(single ? place.rides[0].id : null);
-  };
 
   const switchMode = (next) => {
     setMode(next);
@@ -301,7 +294,7 @@ export default function AppMap({ navigation }) {
   showsMyLocationButton={false}
       >
         {mode === 'commute' && !selectedRoute && places.map((p) => (
-          <PlacePin key={p.id} place={p} onPress={() => openPlace(p)} />
+          <PlacePin key={p.id} place={p} onPress={() => setSelectedPlaceId(p.id)} />
         ))}
         {mode === 'commute' && selectedRoute && <RouteOverlay key={selectedRoute.id} route={selectedRoute} />}
 
@@ -382,8 +375,7 @@ export default function AppMap({ navigation }) {
           places={places}
           here={here}
           onClose={() => setNearbyOpen(false)}
-          onOpen={openPlace}
-          onAdd={setAdding}
+          onOpen={(place) => setSelectedPlaceId(place.id)}
           onNewSpot={() => navigation.navigate('RouteForm')}
           draftCount={drafts.length}
           onDrafts={() => setDraftsOpen(true)}
@@ -413,6 +405,7 @@ export default function AppMap({ navigation }) {
           onClose={() => setSelectedPlaceId(null)}
           onOpen={(r) => setSelectedRouteId(r.id)}
           onAdd={setAdding}
+          onNewLabel={() => navigation.navigate('RouteForm', { placeId: selectedPlace.id })}
         />
       )}
 
@@ -420,7 +413,7 @@ export default function AppMap({ navigation }) {
         <RouteDetailSheet
           route={selectedRoute}
           onClose={() => setSelectedRouteId(null)}
-          onEdit={() => navigation.navigate('RouteForm', { routeId: selectedRoute.parentId ?? selectedRoute.id })}
+          onEdit={(routeId) => navigation.navigate('RouteForm', { routeId })}
           onAdd={() => setAdding(selectedRoute)}
         />
       )}

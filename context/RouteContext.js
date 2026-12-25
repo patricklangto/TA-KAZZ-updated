@@ -5,7 +5,7 @@ import { db } from '../config/firebaseconfig';
 import { collection, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 import useSynced from './useSynced';
-import { allSpots, placesOf } from '../utils/routes';
+import { buildNetwork } from '../utils/routes';
 
 const RouteContext = createContext(null);
 
@@ -24,8 +24,7 @@ export function RouteProvider({ children }) {
     []
   );
 
-  const spots = useMemo(() => allSpots(routes), [routes]);
-  const places = useMemo(() => placesOf(spots), [spots]);
+  const places = useMemo(() => buildNetwork(routes), [routes]);
 
   // Drafts of unfinished spots stay on this phone or browser, one entry each, so they work offline
   // and need no database rules: { id, route, fares, newLabel, photo, savedAt }.
@@ -86,7 +85,7 @@ export function RouteProvider({ children }) {
 
   return (
     <RouteContext.Provider value={{
-      routes, spots, places, routesError, saveRoute, deleteRoute, getPhoto, drafts, saveDraft, deleteDraft,
+      routes, places, routesError, saveRoute, deleteRoute, getPhoto, drafts, saveDraft, deleteDraft,
     }}>
       {children}
     </RouteContext.Provider>

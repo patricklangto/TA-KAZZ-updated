@@ -5,16 +5,16 @@ import { Alert } from '../utils/alert';
 import { COLORS } from '../constants/theme';
 import Icon from './Icon';
 import { useCommutes } from '../context/CommuteContext';
-import { saveProblem } from '../utils/routes';
+import { saveProblem, toRide } from '../utils/routes';
 
-// Adds a spot to the quick commute or a saved one. The drop-off starts as the spot's end and is
-// changed in the commute.
+// Adds a spot to the quick commute or a saved one. The drop-off starts as the last stop
+// and is changed in the commute.
 export default function AddToCommute({ route, onClose, onAdded }) {
   const { quick, commutes, startQuick, createCommute, addRide } = useCommutes();
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const ride = { routeId: route.id, dropId: null };
+  const ride = toRide(route);
 
   const add = async (work) => {
     setBusy(true);

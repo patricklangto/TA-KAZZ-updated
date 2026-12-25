@@ -60,10 +60,16 @@ function SmallBtn({ icon, label, onPress }) {
 }
 
 export default function RouteFormScreen({ navigation, route: { params } }) {
-  const { routes, saveRoute, drafts, saveDraft, deleteDraft } = useRoutes();
+  const { routes, places, saveRoute, drafts, saveDraft, deleteDraft } = useRoutes();
   const [draft] = useState(() => drafts.find((d) => d.id === params?.draftId));
+  // Adding another Route Label at a place that is already on the map
+  const [place] = useState(() => places.find((p) => p.id === params?.placeId));
   const [route, setRoute] = useState(() => {
     if (draft) return draft.route;
+    if (place) {
+      const { name, latitude, longitude } = place;
+      return { ...EMPTY, title: name, start: { name, latitude, longitude } };
+    }
     return routes.find((r) => r.id === params?.routeId) ?? EMPTY;
   });
   const [fares, setFares] = useState(() => draft?.fares ?? initialFares(route));
@@ -93,6 +99,15 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
   const removeStop = (id) => {
     if (target === id) setTarget(null);
     setRoute((r) => ({ ...r, passing: r.passing.filter((p) => p.id !== id) }));
+  };
+
+  // Different labels often share the road, so their stops can be copied and then trimmed.
+  const copyStops = (label) => {
+    const from = place.rides.find((r) => r.label === label);
+    const now = Date.now();
+    const passing = [...from.passing, from.end]
+      .map(({ name, latitude, longitude }, i) => ({ id: `s${now + i}`, name, latitude, longitude }));
+    setRoute((r) => ({ ...r, passing }));
   };
 
   const moveUp = (i) => setRoute((r) => {
@@ -227,7 +242,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
           )}
 
           <Text style={styles.heading}>Start and end</Text>
-          <Text style={styles.hint}>Pin where you ride and where you get off. One of them is enough.</Text>
+          <Text style={styles.hint}>Pin where you ride, and the farthest stop you know. You can add farther ones later.</Text>
           {['start', 'end'].map((key) => (
             <StopRow
               key={key}
@@ -248,6 +263,13 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
 
           <Text style={styles.heading}>Passing spots</Text>
           <Text style={styles.hint}>In riding order, with the names the driver or conductor calls out. Each one also becomes a spot you can ride from.</Text>
+          {place?.rides.some((r) => r.end) && (
+            <Dropdown
+              placeholder="Copy the stops of another label here"
+              options={[...new Set(place.rides.filter((r) => r.end).map((r) => r.label))]}
+              onSelect={copyStops}
+            />
+          )}
           {route.passing.map((p, i) => (
             <StopRow
               key={p.id}

@@ -14,7 +14,7 @@ import CommuteMap from '../components/Map/CommuteMap';
 import { QUICK, useCommutes } from '../context/CommuteContext';
 import { useRoutes } from '../context/RouteContext';
 import useMyLocation from '../utils/useMyLocation';
-import { destination, nearestFirst, rideRoute, saveProblem, transportsOf } from '../utils/routes';
+import { destination, nearestFirst, rideRoute, saveProblem, toRide, transportsOf } from '../utils/routes';
 
 const failed = (what) => (e) => {
   console.error(what, e);
@@ -30,7 +30,7 @@ function Ride({ number, route, onDrop, onEdit, onRemove }) {
       </View>
     );
   }
-  const stops = [...route.passing, ...(route.end ? [{ ...route.end, id: null }] : [])];
+  const stops = [...route.passing, ...(route.end ? [route.end] : [])];
   return (
     <View style={styles.card}>
       <Text style={styles.take}>{number}. Take the {transportsOf(route).join(' or ')}</Text>
@@ -57,7 +57,7 @@ function Ride({ number, route, onDrop, onEdit, onRemove }) {
 
 export default function CommuteScreen({ navigation, route: { params } }) {
   const { quick, commutes, startQuick, addRide, removeRide, setRideDrop, deleteCommute } = useCommutes();
-  const { routes, places } = useRoutes();
+  const { places } = useRoutes();
   const [picking, setPicking] = useState(false);
   const { here } = useMyLocation();
   const wide = useWindowDimensions().width >= WIDE;
@@ -69,7 +69,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
     : commutes.find((c) => c.id === params.commuteId);
   if (!commute) return <SafeAreaView style={styles.screen} />;
 
-  const rides = commute.rides.map((ride) => ({ ride, route: rideRoute(ride, routes) }));
+  const rides = commute.rides.map((ride) => ({ ride, route: rideRoute(ride, places) }));
   const found = rides.filter((r) => r.route).map((r) => r.route);
   const last = found.length ? destination(found[found.length - 1]) : null;
   const add = (ride) => (isQuick && !quick ? startQuick(ride) : addRide(commute.id, ride));
@@ -111,7 +111,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
               number={i + 1}
               route={route}
               onDrop={(dropId) => setRideDrop(commute.id, ride.id, dropId).catch(failed('Drop-off not changed'))}
-              onEdit={() => navigation.navigate('RouteForm', { routeId: route.parentId ?? route.id })}
+              onEdit={() => navigation.navigate('RouteForm', { routeId: route.spotId })}
               onRemove={() => removeRide(commute.id, ride.id).catch(failed('Not removed'))}
             />
           ))}
@@ -136,7 +136,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
             </View>
             {(last || here) && <Text style={styles.small}>Nearest to {last ? last.name : 'you'} first.</Text>}
             <FlatList
-              data={nearestFirst(places.flatMap((p) => p.rides), last ?? here)}
+              data={nearestFirst(places.flatMap((p) => p.rides).filter((r) => r.end), last ?? here)}
               ListEmptyComponent={<Text style={styles.text}>No spots yet. Add one on the map first.</Text>}
               keyExtractor={(x) => x.item.id}
               renderItem={({ item }) => (
@@ -145,7 +145,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
                   distance={item.distance}
                   onPress={() => {
                     setPicking(false);
-                    add({ routeId: item.item.id, dropId: null }).catch(failed('Not added'));
+                    add(toRide(item.item)).catch(failed('Not added'));
                   }}
                 />
               )}
