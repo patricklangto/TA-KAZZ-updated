@@ -90,6 +90,7 @@ export default function AppMap({ navigation }) {
   const { routes, places, routesError, drafts } = useRoutes();
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [nearbyOpen, setNearbyOpen] = useState(false);
+  const [nearbyRange, setNearbyRange] = useState(null);
   const [adding, setAdding] = useState(null); // the spot being added to a commute
   const { here, status: locationStatus, retry: retryLocation } = useMyLocation();
   const found = !!here;
@@ -374,6 +375,8 @@ export default function AppMap({ navigation }) {
         <NearbySheet
           places={places}
           here={here}
+          chosen={nearbyRange}
+          onRange={setNearbyRange}
           onClose={() => setNearbyOpen(false)}
           onOpen={(place) => setSelectedPlaceId(place.id)}
           onNewSpot={() => navigation.navigate('RouteForm')}

@@ -109,6 +109,11 @@ export function nearestFirst(items, from, pointOf = boardingPoint) {
     .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
 }
 
+// Which distance the list of spots starts with: the shortest of `ranges` (km, ending with Infinity)
+// that has a spot. All of them when the position is too rough to tell.
+export const walkingRange = (nearest, accuracy, ranges) =>
+  (accuracy > 500 ? Infinity : ranges.find((km) => nearest <= km) ?? Infinity);
+
 const nameKey = (name) => (name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 // Pins on the same corner are one place whatever they are called. The two sides of a road, or a

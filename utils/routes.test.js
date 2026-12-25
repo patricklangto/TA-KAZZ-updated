@@ -61,6 +61,8 @@ assert.deepEqual(r.nearestFirst([far, near], here).map((x) => x.item.id), ['near
 assert.equal(r.formatDistance(r.distanceKm(here, near.start)), '110 m away');
 assert.equal(r.formatDistance(r.distanceKm(here, far.start)), '11.0 km away');
 assert.equal(r.nearestFirst([far, near], null)[0].distance, null);
+const rangeFor = (km, accuracy = 20) => r.walkingRange(km, accuracy, [0.5, 1, Infinity]);
+assert.deepEqual([rangeFor(0.3), rangeFor(0.5), rangeFor(0.8), rangeFor(4), rangeFor(undefined), rangeFor(0.3, 2300)], [0.5, 0.5, 1, Infinity, Infinity, Infinity]);
 assert.equal(r.boardingPoint({ ...route, start: null }).name, 'Central Market');
 // The network. Places on the way from City Heights, 0.01 degrees (about 1 km) apart
 const at = (name, n, off = 0) => ({ id: name, name, latitude: 10.6 + n / 100, longitude: 122.95 + off });

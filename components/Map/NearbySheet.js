@@ -4,9 +4,14 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions
 import { COLORS, WIDE } from '../../constants/theme';
 import Icon from '../Icon';
 import VehicleTags from '../VehicleTags';
-import { formatDistance, nearestFirst, priceRange } from '../../utils/routes';
+import { formatDistance, nearestFirst, priceRange, walkingRange } from '../../utils/routes';
 
 const MAX_RIDES = 3;
+const RANGES = [
+  { km: 0.5, label: 'Within 500 m' },
+  { km: 1, label: 'Within 1 km' },
+  { km: Infinity, label: 'All' },
+];
 
 // A place and the rides that stop there.
 function PlaceCard({ place, distance, onOpen }) {
@@ -30,8 +35,12 @@ function PlaceCard({ place, distance, onOpen }) {
 }
 
 // The places the user can ride from, nearest first. `here` is null until the location is known.
-export default function NearbySheet({ places, here, onClose, onOpen, onNewSpot, draftCount, onDrafts }) {
+// `chosen` is the distance picked with onRange, null = the shortest one that has a spot.
+export default function NearbySheet({ places, here, chosen, onRange, onClose, onOpen, onNewSpot, draftCount, onDrafts }) {
   const wide = useWindowDimensions().width >= WIDE;
+  const spots = nearestFirst(places, here, (p) => p);
+  const range = here ? chosen ?? walkingRange(spots[0]?.distance, here.accuracy, RANGES.map((r) => r.km)) : Infinity;
+  const shown = spots.filter((x) => x.distance == null || x.distance <= range);
   return (
     <View style={[styles.sheet, wide && styles.panel]}>
       <View style={styles.header}>
@@ -50,8 +59,30 @@ export default function NearbySheet({ places, here, onClose, onOpen, onNewSpot, 
         </TouchableOpacity>
       )}
       {!here && <Text style={styles.hint}>Allow location to see the nearest first.</Text>}
+      {!!here && (
+        <View style={styles.ranges}>
+          {RANGES.map(({ km, label }) => {
+            const active = km === range;
+            return (
+              <TouchableOpacity
+                key={label}
+                style={[styles.range, active && styles.rangeActive]}
+                onPress={() => onRange(km)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.rangeText, active && { color: COLORS.black }]}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+      {here?.accuracy > 500 && <Text style={styles.hint}>Your position is an estimate, so these distances may be wrong.</Text>}
       <FlatList
-        data={nearestFirst(places, here, (p) => p)}
+        data={shown}
+        ListEmptyComponent={spots.length > 0 && (
+          <Text style={styles.empty}>No spots this close. The nearest is {spots[0].item.name}, {formatDistance(spots[0].distance)}.</Text>
+        )}
         keyExtractor={(x) => x.item.id}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
@@ -78,6 +109,11 @@ const styles = StyleSheet.create({
   newText: { color: COLORS.accent, fontSize: 14, fontWeight: '700' },
   drafts: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 18 },
   hint: { color: COLORS.textMuted, fontSize: 12, paddingHorizontal: 18, paddingBottom: 6 },
+  ranges: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingBottom: 8 },
+  range: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 20, backgroundColor: COLORS.bgInput },
+  rangeActive: { backgroundColor: COLORS.accent },
+  rangeText: { color: COLORS.textLight, fontSize: 13, fontWeight: '600' },
+  empty: { color: COLORS.textLight, fontSize: 14, paddingHorizontal: 4, paddingTop: 4 },
   card: { backgroundColor: COLORS.bgInput, borderRadius: 12, padding: 12, marginBottom: 8 },
   name: { color: COLORS.white, fontSize: 15, fontWeight: '700' },
   meta: { color: COLORS.textLight, fontSize: 12, marginTop: 1 },
