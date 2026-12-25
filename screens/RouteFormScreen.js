@@ -14,7 +14,7 @@ import { useRoutes } from '../context/RouteContext';
 import { COLORS, WIDE } from '../constants/theme';
 import {
   COMMUTERS, TRANSPORTS, destination, fareKey, hasPin, labelsOf, makeLabel, matchLabel, parseAmount,
-  transportsOf, validateRoute,
+  saveProblem, transportsOf, validateRoute,
 } from '../utils/routes';
 
 const NEW_LABEL = '＋ Create a new Route Label';
@@ -149,7 +149,7 @@ export default function RouteFormScreen({ navigation, route: { params } }) {
       navigation.goBack();
     } catch (e) {
       console.error('Error saving route:', e);
-      Alert.alert('Not saved', 'Your spot could not be saved. Check your connection and try again.');
+      Alert.alert('Not saved', `Your spot could not be saved. ${saveProblem(e)}`);
       setSaving(false);
     }
   };

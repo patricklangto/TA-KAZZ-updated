@@ -80,3 +80,8 @@ export function validateRoute(route) {
   if (!seen.size) return 'Add at least one fare. Leave the amount empty if you don\'t know it.';
   return null;
 }
+
+// What to tell the user when Firestore refuses or fails.
+export const saveProblem = (error) => (error?.code === 'permission-denied'
+  ? 'The database did not allow this. Its access rules may need updating.'
+  : 'Check your connection and try again.');

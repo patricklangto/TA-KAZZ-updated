@@ -4,7 +4,7 @@ import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, use
 import { Alert } from '../../utils/alert';
 import { useRoutes } from '../../context/RouteContext';
 import { COLORS, WIDE } from '../../constants/theme';
-import { COMMUTERS, destination, fareFor, priceRange, transportsOf } from '../../utils/routes';
+import { COMMUTERS, destination, fareFor, priceRange, saveProblem, transportsOf } from '../../utils/routes';
 
 export const PANEL_WIDTH = 380;
 
@@ -29,7 +29,7 @@ export default function RouteDetailSheet({ route, onClose, onEdit }) {
 
   const failed = (what) => (e) => {
     console.error(what, e);
-    Alert.alert(what, 'Check your connection and try again.');
+    Alert.alert(what, saveProblem(e));
   };
 
   const confirmDelete = () => Alert.alert('Delete spot', `Delete "${route.title}"?`, [
