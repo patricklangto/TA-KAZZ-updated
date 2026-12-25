@@ -9,12 +9,14 @@ import Icon from '../components/Icon';
 import Dropdown from '../components/Dropdown';
 import FareTable from '../components/FareTable';
 import TotalFare from '../components/TotalFare';
+import RideNow from '../components/RideNow';
 import SpotCard from '../components/SpotCard';
 import CommuteMap from '../components/Map/CommuteMap';
 import { QUICK, useCommutes } from '../context/CommuteContext';
 import { useRoutes } from '../context/RouteContext';
+import useFollow from '../utils/useFollow';
 import useMyLocation from '../utils/useMyLocation';
-import { destination, nearestFirst, rideRoute, saveProblem, toRide, transportsOf } from '../utils/routes';
+import { destination, nearestFirst, rideRoute, ROUGH_M, saveProblem, toRide, transportsOf } from '../utils/routes';
 
 const failed = (what) => (e) => {
   console.error(what, e);
@@ -62,7 +64,7 @@ export default function CommuteScreen({ navigation, route: { params } }) {
   const { quick, commutes, startQuick, addRide, removeRide, setRideDrop, deleteCommute } = useCommutes();
   const { places } = useRoutes();
   const [picking, setPicking] = useState(false);
-  const { here } = useMyLocation();
+  const { here, status } = useMyLocation();
   const wide = useWindowDimensions().width >= WIDE;
 
   // The Quick tab is also open before there is a quick commute.
@@ -70,11 +72,15 @@ export default function CommuteScreen({ navigation, route: { params } }) {
   const commute = isQuick
     ? quick ?? { id: QUICK, title: 'Quick commute', rides: [] }
     : commutes.find((c) => c.id === params.commuteId);
+  const rides = (commute?.rides ?? []).map((ride, i) => ({ id: ride.id, i, ride, route: rideRoute(ride, places) }));
+  const found = rides.filter((r) => r.route);
+  const { n, go, small, setSmall } = useFollow(commute?.createdAt, isQuick ? found : [], here);
   if (!commute) return <SafeAreaView style={styles.screen} />;
 
-  const rides = commute.rides.map((ride) => ({ ride, route: rideRoute(ride, places) }));
-  const found = rides.filter((r) => r.route).map((r) => r.route);
-  const last = found.length ? destination(found[found.length - 1]) : null;
+  const last = found.length ? destination(found[found.length - 1].route) : null;
+  // Minimized, the map has the ride of now. When it's time to get off, also the next one.
+  const minimized = isQuick && small && found.length > 0;
+  const shown = minimized ? found.slice(n >> 1, (n >> 1) + 1 + (n % 2)) : found;
   const add = (ride) => (isQuick && !quick ? startQuick(ride) : addRide(commute.id, ride));
 
   const confirmDelete = () => Alert.alert('Delete commute', `Delete "${commute.title}"? Your spots stay.`, [
@@ -102,29 +108,40 @@ export default function CommuteScreen({ navigation, route: { params } }) {
         )}
       </View>
 
-      <View style={[{ flex: 1 }, wide && { flexDirection: 'row-reverse' }]}>
-        <View style={wide ? { flex: 1 } : styles.map}>
-          <CommuteMap rides={rides.map(({ route }, i) => ({ route, color: rideColor(i) })).filter((r) => r.route)} />
+      <View style={[{ flex: 1 }, wide && !minimized && { flexDirection: 'row-reverse' }]}>
+        <View style={wide || minimized ? { flex: 1 } : styles.map}>
+          {/* The key makes the map fit its rides again in its new size */}
+          <CommuteMap key={minimized ? 'now' : 'all'} rides={shown.map(({ route, i }) => ({ route, color: rideColor(i) }))} />
         </View>
-        <ScrollView style={wide ? styles.listWide : { flex: 1 }} contentContainerStyle={styles.body}>
-          {isQuick && !rides.length && <Text style={styles.text}>For a trip you're making now. Add the first jeep or bus you'll ride.</Text>}
-          {rides.map(({ ride, route }, i) => (
-            <Ride
-              key={ride.id}
-              number={i + 1}
-              color={rideColor(i)}
-              route={route}
-              onDrop={(dropId) => setRideDrop(commute.id, ride.id, dropId).catch(failed('Drop-off not changed'))}
-              onEdit={() => navigation.navigate('RouteForm', { routeId: route.spotId })}
-              onRemove={() => removeRide(commute.id, ride.id).catch(failed('Not removed'))}
-            />
-          ))}
-          {rides.length > 0 && <View style={styles.card}><TotalFare routes={rides.map((r) => r.route)} /></View>}
-          <TouchableOpacity style={styles.next} onPress={() => setPicking(true)} accessibilityRole="button">
-            <Text style={styles.nextText}>{rides.length ? '+ Add the next ride' : '+ Add a ride'}</Text>
-          </TouchableOpacity>
-          <Text style={styles.small}>This list also opens without internet. The map needs internet to show streets.</Text>
-        </ScrollView>
+        {minimized ? (
+          <RideNow rides={found} n={n} go={go} unsure={status === 'off' || here?.accuracy > ROUGH_M} onDetails={() => setSmall(false)} />
+        ) : (
+          <ScrollView style={wide ? styles.listWide : { flex: 1 }} contentContainerStyle={styles.body}>
+            {isQuick && found.length > 0 && (
+              <TouchableOpacity style={styles.minimize} onPress={() => setSmall(true)} accessibilityRole="button">
+                <Text style={styles.edit}>Minimize details</Text>
+                <Icon name="chevron-down" size={24} color={COLORS.accent} />
+              </TouchableOpacity>
+            )}
+            {isQuick && !rides.length && <Text style={styles.text}>For a trip you're making now. Add the first jeep or bus you'll ride.</Text>}
+            {rides.map(({ ride, route }, i) => (
+              <Ride
+                key={ride.id}
+                number={i + 1}
+                color={rideColor(i)}
+                route={route}
+                onDrop={(dropId) => setRideDrop(commute.id, ride.id, dropId).catch(failed('Drop-off not changed'))}
+                onEdit={() => navigation.navigate('RouteForm', { routeId: route.spotId })}
+                onRemove={() => removeRide(commute.id, ride.id).catch(failed('Not removed'))}
+              />
+            ))}
+            {rides.length > 0 && <View style={styles.card}><TotalFare routes={rides.map((r) => r.route)} /></View>}
+            <TouchableOpacity style={styles.next} onPress={() => setPicking(true)} accessibilityRole="button">
+              <Text style={styles.nextText}>{rides.length ? '+ Add the next ride' : '+ Add a ride'}</Text>
+            </TouchableOpacity>
+            <Text style={styles.small}>This list also opens without internet. The map needs internet to show streets.</Text>
+          </ScrollView>
+        )}
       </View>
 
       {isQuick && <BottomTabBar active="Quick" navigation={navigation} />}
@@ -170,6 +187,7 @@ const styles = StyleSheet.create({
   edit: { color: COLORS.accent, fontSize: 14, fontWeight: '600' },
   map: { height: '36%', overflow: 'hidden', backgroundColor: COLORS.bgInput },
   listWide: { flexGrow: 0, flexShrink: 0, width: 420 },
+  minimize: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   body: { padding: 14, paddingBottom: 40, gap: 12 },
   card: { backgroundColor: COLORS.bgDeep, borderWidth: 1, borderColor: COLORS.borderInput, borderRadius: 14, padding: 14, gap: 4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -319,3 +319,24 @@ export function totalFares(routes) {
     return { commuter, text, missing, partly };
   });
 }
+
+// Following a commute. Every ride has two steps, so step `n` is ride `n >> 1`, and odd when it is
+// time to get off. The user can also change `n` by hand.
+const NEAR_KM = 0.3; // about 40 seconds before the stop in city traffic
+export const ROUGH_M = 200; // a position less exact than this is not used
+
+// The step after a new position: at most one further, and never back. `armed` means the user was seen
+// on the other side of the line first. So being near the drop-off already, or having changed the
+// step by hand, doesn't move it.
+// ponytail: a ride that ends where it began has no "near", so only the buttons move it on
+export function followStep({ n, armed }, routes, here) {
+  const route = routes[n >> 1];
+  const drop = route && destination(route);
+  if (!hasPin(drop) || !hasPin(here) || here.accuracy > ROUGH_M) return { n, armed };
+  const near = Math.min(NEAR_KM, distanceKm(route.start, drop) / 2);
+  const km = distanceKm(here, drop);
+  const off = n % 2 === 1;
+  if (!armed) return { n, armed: off ? km < near : km > near };
+  const passed = off ? km > near * 1.5 : km < near;
+  return passed && n + 1 < routes.length * 2 ? { n: n + 1, armed: !off } : { n, armed };
+}

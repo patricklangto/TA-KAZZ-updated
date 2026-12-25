@@ -54,7 +54,7 @@ export default React.forwardRef(function MapView({ style, initialRegion, onPress
     L.control.attribution({ position: 'topright', prefix: false }).addTo(m);
     L.control.zoom({ position: 'bottomleft' }).addTo(m);
     m.setView([initialRegion.latitude, initialRegion.longitude], 13);
-    move(regionBounds(initialRegion));
+    move(regionBounds(initialRegion), { animate: false }); // an animation would undo a move made right after
     m.on('click', (e) => press.current?.({
       nativeEvent: { coordinate: { latitude: e.latlng.lat, longitude: e.latlng.wrap().lng } },
     }));

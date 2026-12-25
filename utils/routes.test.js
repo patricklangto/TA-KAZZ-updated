@@ -140,4 +140,21 @@ assert.deepEqual(totals([a, b]), ['₱24.1 – ₱26.1', '₱11 + ?', '?']);
 assert.equal(r.totalFares([a, b])[1].partly, true);
 assert.deepEqual(totals([b, b]), ['₱24.2', '?', '?']);
 assert.deepEqual(totals([b, null]), ['₱12.1 + ?', '?', '?']); // deleted spot
+
+// Following a commute: ride 1 City Heights to Back up 6 (stops are about 1.1 km apart), then ride 2 on to BPI Libertad
+const leg = (a, b) => ({ start: a, end: b, passing: [], dropId: null });
+const legs = [leg(at('City Heights', 0), at('Back up 6', 2)), leg(at('Back up 6', 2), at('BPI Libertad', 3))];
+const travel = (from, ...positions) => positions.reduce((s, p) => r.followStep(s, legs, typeof p === 'number' ? at('', p) : p), from);
+const begin = { n: 0, armed: false };
+assert.equal(travel(begin, 0, 1).n, 0);
+assert.equal(travel(begin, 0, 1, 1.9).n, 1); // near the drop-off
+assert.equal(travel(begin, 0, 1.9, 2, 2.1).n, 1); // still there
+assert.equal(travel(begin, 0, 1.9, 2.5).n, 2); // left it: the next ride
+assert.equal(travel(begin, 0, 1.9, 2.5, 2.6, 2.9, 3, 4).n, 3); // the last stop stays
+assert.equal(travel(begin, 2, 2).n, 0); // never seen on the way
+assert.equal(travel({ n: 1, armed: false }, 0, 1).n, 1); // changed by hand, far from the drop-off
+assert.equal(travel(begin, 0, 3).n, 0); // a jump past it
+assert.equal(travel(begin, 0, { ...at('', 2), accuracy: 2300 }, null).n, 0); // too rough, or none
+assert.equal(r.followStep(begin, [], at('', 0)).n, 0);
+assert.equal(r.followStep(begin, [leg(at('a', 0), null)], at('', 0)).n, 0);
 console.log('routes: ok');
