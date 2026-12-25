@@ -1,5 +1,5 @@
 // components/AppMap.js
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import MapView, { Marker } from './Map/maps';
 import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
 import { Alert } from '../utils/alert';
@@ -21,6 +21,9 @@ import useMyLocation from '../utils/useMyLocation';
 import AddToCommute from './AddToCommute';
 import NearbySheet, { RANGES } from './Map/NearbySheet';
 import PlaceSheet from './Map/PlaceSheet';
+import WalkSheet from './Map/WalkSheet';
+import { useWalks } from '../context/WalkContext';
+import { walkPlaces } from '../utils/walks';
 
 function PinMarker({ item, onPress }) {
   const [ready, setReady] = useState(false);
@@ -90,24 +93,38 @@ export default function AppMap({ navigation }) {
   const found = !!here;
   const locating = locationStatus === 'finding';
   const goToMe = useRef(false); // the locate button was tapped before the position was known
-  const [mode, setMode] = useState('commute'); // 'commute' or 'ganap'
+  const [mode, setMode] = useState('commute'); // 'commute', 'walking' or 'ganap'
   const [selectedRouteId, setSelectedRouteId] = useState(null);
   const selectedRoute = places.flatMap((p) => p.rides).find((r) => r.id === selectedRouteId) ?? null;
   const [selectedPlaceId, setSelectedPlaceId] = useState(null);
   const selectedPlace = places.find((p) => p.id === selectedPlaceId) ?? null;
-  const showNearby = mode === 'commute' && nearbyOpen && !selectedRoute && !selectedPlace && routes.length > 0;
+  const { walks, walksError } = useWalks();
+  const walking = mode === 'walking';
+  const walkFrom = useMemo(() => walkPlaces(walks), [walks]);
+  const [walkPlaceId, setWalkPlaceId] = useState(null);
+  const [walkId, setWalkId] = useState(null);
+  const walkPlace = walkFrom.find((p) => p.id === walkPlaceId) ?? null;
+  const selectedWalk = walkPlace && (walkPlace.walks.length === 1 ? walkPlace.walks[0] : walkPlace.walks.find((w) => w.id === walkId) ?? null);
+  // Commute and Walking work the same: saved things, and the places on the map where they begin
+  const saved = walking ? walks : routes;
+  const begins = walking ? walkFrom : places;
+  const selected = walking ? walkPlace : selectedRoute ?? selectedPlace;
+  const browsing = mode !== 'ganap' && !selected;
+  const showNearby = browsing && nearbyOpen && saved.length > 0;
   // The list and the pins show the same distance. Once the list is closed, that is only so for a
   // distance the user picked, and the My spots button then names it.
-  const spots = nearestFirst(places, here, (p) => p);
+  const spots = nearestFirst(begins, here, (p) => p);
   const range = here && (nearbyRange ?? (nearbyOpen ? walkingRange(spots[0]?.distance, here.accuracy, RANGES.map((r) => r.km)) : null));
   const nearby = range ? spots.filter((x) => x.distance <= range) : spots;
   const rangeName = range && range !== Infinity ? RANGES.find((r) => r.km === range).label : null;
-  const panelOpen = !!selectedRoute || !!selectedPlace || showNearby;
+  const panelOpen = (mode !== 'ganap' && !!selected) || showNearby;
 
   const switchMode = (next) => {
     setMode(next);
     setSelectedPlaceId(null);
     setSelectedRouteId(null);
+    setWalkPlaceId(null);
+    setWalkId(null);
     setSelectedLocation(null);
     setActiveFilter(null);
     setListSheetOpen(false);
@@ -130,12 +147,12 @@ export default function AppMap({ navigation }) {
   // Open the map where the user is, with their nearest spot if it's close by. Without a location,
   // show their spots. After a spot is added, show that one too.
   const showAround = (listOpen) => {
-    if (mode !== 'commute' || selectedRoute || selectedPlace) return;
-    const added = routes.find(isNew);
-    const near = here && nearestFirst(places, here, (p) => p)[0];
+    if (!browsing) return;
+    const added = saved.find(isNew);
+    const near = here && spots[0];
     const points = here
       ? [here, ...(near?.distance < 5 ? [near.item] : []), ...(added ? [boardingPoint(added)] : [])]
-      : places;
+      : begins;
     showPoints(points, wide
       ? { top: 130, right: 60, bottom: 160, left: (listOpen ? PANEL_WIDTH : 0) + 60 }
       : { top: 130, right: 60, bottom: listOpen ? mapHeight.current * 0.44 + 20 : 190, left: 60 });
@@ -143,8 +160,12 @@ export default function AppMap({ navigation }) {
   useEffect(() => {
     showAround(nearbyOpen);
     // A spot that was just added must not be missing because of the chosen distance
-    if (routes.some(isNew)) setNearbyRange(Infinity);
-  }, [mode, routes.length, found]);
+    if (saved.some(isNew)) setNearbyRange(Infinity);
+  }, [mode, saved.length, found]);
+
+  const openWalkPlace = (id) => { setWalkPlaceId(id); setWalkId(null); };
+  const open = (place) => (walking ? openWalkPlace : setSelectedPlaceId)(place.id);
+  const addNew = () => navigation.navigate(walking ? 'WalkForm' : 'RouteForm');
 
   // The list covers part of the map, so move what it would hide.
   const openNearby = () => { setNearbyOpen(true); showAround(true); };
@@ -152,15 +173,17 @@ export default function AppMap({ navigation }) {
   // Centre the selected place
   useEffect(() => {
     if (selectedPlace && !selectedRoute) showPoints([selectedPlace]);
-  }, [selectedPlace?.id, !selectedRoute]);
+    if (walkPlace && !selectedWalk) showPoints([walkPlace]);
+  }, [selectedPlace?.id, !selectedRoute, walkPlace?.id, !selectedWalk]);
 
   // Show the whole selected line beside or above the details sheet
   useEffect(() => {
-    if (!selectedRoute) return;
-    showPoints(linePoints(selectedRoute), wide
+    const line = walking ? selectedWalk : selectedRoute;
+    if (!line) return;
+    showPoints(linePoints(line), wide
       ? { top: 130, right: 60, bottom: 60, left: PANEL_WIDTH + 60 }
-      : { top: 130, right: 50, bottom: mapHeight.current * 0.58 + 20, left: 50 });
-  }, [selectedRoute, wide]);
+      : { top: 130, right: 50, bottom: mapHeight.current * (walking ? 0.44 : 0.58) + 20, left: 50 });
+  }, [selectedRoute, selectedWalk, wide]);
 
   // These places are spread over Negros, so zoom out to them when that section opens
   useEffect(() => {
@@ -235,11 +258,13 @@ export default function AppMap({ navigation }) {
   }, [locationStatus]);
 
   // What the user should know about the map right now
+  const things = walking ? 'walks' : 'spots';
   const notices = [
-    routesError ? 'Your spots could not be loaded.' : routes.length === 0 && 'No spots yet. Add the first place you ride from.',
+    (walking ? walksError : routesError) ? `Your ${things} could not be loaded.`
+      : !saved.length && (walking ? 'No walks yet. Add the first one, from one place to another.' : 'No spots yet. Add the first place you ride from.'),
     locating && 'Finding your location… Tap Allow if you are asked.',
-    locationStatus === 'off' && `Location is off, so the map shows ${routes.length ? 'your spots' : 'Bacolod'}, not where you are.`,
-    rangeName && !nearbyOpen && !nearby.length && `No spots ${rangeName.toLowerCase()}. Tap "${rangeName}" to choose another distance.`,
+    locationStatus === 'off' && `Location is off, so the map shows ${saved.length ? `your ${things}` : 'Bacolod'}, not where you are.`,
+    rangeName && !nearbyOpen && !nearby.length && `No ${things} ${rangeName.toLowerCase()}. Tap "${rangeName}" to choose another distance.`,
     here?.accuracy > 500 && `Your blue dot is an estimate and may be off by ${(here.accuracy / 1000).toFixed(1)} km.`,
   ].filter(Boolean);
 
@@ -288,9 +313,10 @@ export default function AppMap({ navigation }) {
         showsUserLocationButton={false} 
   showsMyLocationButton={false}
       >
-        {mode === 'commute' && !selectedRoute && nearby.map(({ item: p }) => (
-          <PlacePin key={p.id} place={p} onPress={() => setSelectedPlaceId(p.id)} />
+        {mode !== 'ganap' && !selectedRoute && !selectedWalk && nearby.map(({ item: p }) => (
+          <PlacePin key={p.id} place={p} onPress={() => open(p)} />
         ))}
+        {selectedWalk && <RouteOverlay key={selectedWalk.id} route={selectedWalk} walk />}
         {mode === 'commute' && selectedRoute && <RouteOverlay key={selectedRoute.id} route={selectedRoute} />}
 
         {mode === 'ganap' && visibleLocations.map((item) => (
@@ -304,7 +330,7 @@ export default function AppMap({ navigation }) {
       {mode === 'ganap' && <FilterBar activeFilter={activeFilter} onSelect={handleFilterSelect} />}
       {mode === 'ganap' && loading && <ActivityIndicator style={styles.loading} size="large" color="#0A2416" />}
 
-      {mode === 'commute' && !selectedRoute && !selectedPlace && notices.length > 0 && (
+      {browsing && notices.length > 0 && (
         <View style={[styles.notice, wide && panelOpen && styles.noticeBesidePanel]} pointerEvents="none">
           {notices.map((text) => <Text key={text} style={styles.noticeText}>{text}</Text>)}
         </View>
@@ -325,9 +351,9 @@ export default function AppMap({ navigation }) {
         )}
       </TouchableOpacity>
 
-      {mode === 'commute' && !selectedRoute && !selectedPlace && (wide || !showNearby) && (
+      {browsing && (wide || !showNearby) && (
         <View style={[styles.bottomBar, !wide && { left: 48 }, wide && showNearby && { left: PANEL_WIDTH }]} pointerEvents="box-none">
-          {drafts.length > 0 && (
+          {!walking && drafts.length > 0 && (
             <TouchableOpacity style={styles.smallBtn} onPress={() => setDraftsOpen(true)} accessibilityRole="button">
               <Icon name="file-edit-outline" size={18} color={COLORS.white} />
               <Text style={styles.smallBtnText}>Drafts ({drafts.length})</Text>
@@ -335,15 +361,15 @@ export default function AppMap({ navigation }) {
           )}
           {!showNearby && (
             <View style={styles.bottomRow}>
-              {routes.length > 0 && (
-                <TouchableOpacity style={styles.smallBtn} onPress={openNearby} accessibilityRole="button" accessibilityLabel={rangeName ? `My spots, ${rangeName.toLowerCase()}` : 'My spots'}>
+              {saved.length > 0 && (
+                <TouchableOpacity style={styles.smallBtn} onPress={openNearby} accessibilityRole="button" accessibilityLabel={rangeName ? `My ${things}, ${rangeName.toLowerCase()}` : `My ${things}`}>
                   <Icon name="format-list-bulleted" size={18} color={COLORS.white} />
-                  <Text style={styles.smallBtnText}>{rangeName ?? 'My spots'}</Text>
+                  <Text style={styles.smallBtnText}>{rangeName ?? `My ${things}`}</Text>
                 </TouchableOpacity>
               )}
-              <TouchableOpacity style={[styles.smallBtn, styles.addSpotBtn]} onPress={() => navigation.navigate('RouteForm')} accessibilityRole="button">
+              <TouchableOpacity style={[styles.smallBtn, styles.addSpotBtn]} onPress={addNew} accessibilityRole="button">
                 <Icon name="plus" size={18} color={COLORS.black} />
-                <Text style={[styles.smallBtnText, { color: COLORS.black }]}>Add a spot</Text>
+                <Text style={[styles.smallBtnText, { color: COLORS.black }]}>{walking ? 'Add a walk' : 'Add a spot'}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -357,15 +383,16 @@ export default function AppMap({ navigation }) {
 
       {showNearby && (
         <NearbySheet
+          walking={walking}
           spots={spots}
           shown={nearby}
           here={here}
           range={range}
           onRange={setNearbyRange}
           onClose={() => setNearbyOpen(false)}
-          onOpen={(place) => setSelectedPlaceId(place.id)}
-          onNewSpot={() => navigation.navigate('RouteForm')}
-          draftCount={drafts.length}
+          onOpen={open}
+          onNewSpot={addNew}
+          draftCount={walking ? 0 : drafts.length}
           onDrafts={() => setDraftsOpen(true)}
         />
       )}
@@ -394,6 +421,17 @@ export default function AppMap({ navigation }) {
           onOpen={(r) => setSelectedRouteId(r.id)}
           onAdd={setAdding}
           onNewLabel={() => navigation.navigate('RouteForm', { placeId: selectedPlace.id })}
+        />
+      )}
+
+      {walkPlace && (
+        <WalkSheet
+          place={walkPlace}
+          walk={selectedWalk}
+          onClose={() => (walkId ? setWalkId(null) : setWalkPlaceId(null))}
+          onOpen={setWalkId}
+          onDeleted={() => openWalkPlace(null)}
+          onEdit={(id) => navigation.navigate('WalkForm', { walkId: id })}
         />
       )}
 

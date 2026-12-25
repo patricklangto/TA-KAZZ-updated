@@ -1,6 +1,7 @@
 // components/Map/RouteOverlay.js
 import React from 'react';
 import { Marker, Polyline } from './maps';
+import { WALK_COLOR } from '../../constants/theme';
 import { destination, hasPin, linePoints } from '../../utils/routes';
 
 export const BACOLOD = { latitude: 10.6765, longitude: 122.9509, latitudeDelta: 0.06, longitudeDelta: 0.06 };
@@ -13,7 +14,8 @@ export const PlacePin = ({ place, onPress }) => (
 );
 
 // A ride: start (green), end (red), passing spots (orange), their names, and straight lines between them.
-export default function RouteOverlay({ route, onPress }) {
+// `walk` = a walking route: dashed, and points without a name only shape the line.
+export default function RouteOverlay({ route, walk, onPress }) {
   const line = linePoints(route).map(coord);
   const end = destination(route);
   const pin = (p, color, key) => (
@@ -21,9 +23,9 @@ export default function RouteOverlay({ route, onPress }) {
   );
   return (
     <>
-      {line.length > 1 && <Polyline coordinates={line} strokeColor="#f0a500" strokeWidth={5} />}
+      {line.length > 1 && <Polyline coordinates={line} strokeColor={walk ? WALK_COLOR : '#f0a500'} strokeWidth={5} lineDashPattern={walk ? [4, 10] : undefined} />}
       {hasPin(route.start) && pin(route.start, 'green', 'start')}
-      {route.passing.filter((p) => hasPin(p) && p !== end).map((p) => pin(p, 'orange', p.id))}
+      {route.passing.filter((p) => hasPin(p) && p !== end && (!walk || p.name)).map((p) => pin(p, 'orange', p.id))}
       {hasPin(end) && pin(end, 'red', `end-${end.id ?? ''}`)}
     </>
   );

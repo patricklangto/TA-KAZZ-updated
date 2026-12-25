@@ -6,14 +6,15 @@ import Icon from './Icon';
 
 const MODES = [
   { key: 'commute', label: 'Commute', icon: 'bus' },
+  { key: 'walking', label: 'Walking', icon: 'walk' },
   { key: 'ganap', label: 'Ganap', icon: 'compass-outline' },
 ];
 
-// Commute | Ganap
-export default function ModeSwitch({ value, onChange, style }) {
+// Commute | Walking | Ganap, without the one in `hide`
+export default function ModeSwitch({ value, onChange, hide, style }) {
   return (
     <View style={[styles.bar, style]}>
-      {MODES.map(({ key, label, icon }) => {
+      {MODES.filter((m) => m.key !== hide).map(({ key, label, icon }) => {
         const active = value === key;
         return (
           <TouchableOpacity
@@ -34,7 +35,7 @@ export default function ModeSwitch({ value, onChange, style }) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignSelf: 'center', backgroundColor: COLORS.bar, borderRadius: 24, padding: 4 },
-  btn: { flexDirection: 'row', gap: 6, minHeight: 40, alignItems: 'center', paddingHorizontal: 16, borderRadius: 20 },
+  btn: { flexDirection: 'row', gap: 6, minHeight: 40, alignItems: 'center', paddingHorizontal: 12, borderRadius: 20 },
   btnActive: { backgroundColor: COLORS.accent },
   text: { color: COLORS.textLight, fontSize: 14, fontWeight: '600' },
 });

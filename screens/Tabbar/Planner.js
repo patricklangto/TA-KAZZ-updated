@@ -419,7 +419,7 @@ export default function Planner({ navigation, route: { params } }) {
       </View>
 
       <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
-        <ModeSwitch value={section} onChange={setSection} style={{ marginVertical: 14, backgroundColor: DARK2 }} />
+        <ModeSwitch value={section} onChange={setSection} hide="walking" style={{ marginVertical: 14, backgroundColor: DARK2 }} />
 
         {section === 'commute' ? <CommuteList navigation={navigation} /> : (
         <>

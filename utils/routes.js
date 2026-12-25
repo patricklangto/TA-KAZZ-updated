@@ -100,7 +100,8 @@ export function distanceKm(a, b) {
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
-export const formatDistance = (km) => (km < 1 ? `${Math.round(km * 100) * 10} m away` : `${km.toFixed(1)} km away`);
+export const formatKm = (km) => (km < 0.995 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1)} km`);
+export const formatDistance = (km) => `${formatKm(km)} away`;
 
 // [{ item, distance }], nearest to `from` first. Without `from` the distance is null.
 export function nearestFirst(items, from, pointOf = boardingPoint) {
@@ -300,7 +301,8 @@ export function rideRoute(ride, places) {
   return { ...route, dropId: route.passing[i]?.id ?? null, rideId: ride.id };
 }
 
-// The routes of all rides of a commute, in order. A walk is stored as { id, walk: { name, latitude,
+// The routes of all rides of a commute, in order. Some commutes of 2026-12-25 have walks among them,
+// which can no longer be added. A walk is stored as { id, walk: { name, latitude,
 // longitude } }, the place it goes to, and begins where the ride before it ends. The first one has
 // no start, since that is wherever the user is.
 export function commuteRoutes(rides, places) {

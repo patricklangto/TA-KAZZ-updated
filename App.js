@@ -7,6 +7,7 @@ import { SaveProvider } from './context/SaveContext';
 import { PlannerProvider } from './context/PlannerContext';
 import { CommuteProvider } from './context/CommuteContext';
 import { RouteProvider } from './context/RouteContext';
+import { WalkProvider } from './context/WalkContext';
 import { VisitedProvider } from './context/VisitedContext';
 export default function App() {
   return (
@@ -16,9 +17,11 @@ export default function App() {
         <VisitedProvider>
             <RouteProvider>
             <CommuteProvider>
+            <WalkProvider>
             <NavigationContainer>
             <AppNavigator />
             </NavigationContainer>
+            </WalkProvider>
             </CommuteProvider>
             </RouteProvider>
         </VisitedProvider>

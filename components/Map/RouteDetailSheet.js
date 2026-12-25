@@ -8,6 +8,8 @@ import VehicleTags from '../VehicleTags';
 import { useRoutes } from '../../context/RouteContext';
 import { COLORS, WIDE } from '../../constants/theme';
 import { saveProblem } from '../../utils/routes';
+import { rideText } from '../../utils/shareText';
+import shareText from '../../utils/share';
 
 export const PANEL_WIDTH = 380;
 
@@ -39,6 +41,9 @@ export default function RouteDetailSheet({ route, onClose, onEdit, onAdd }) {
           <Text style={styles.title}>{route.label}</Text>
           <VehicleTags route={route} />
         </View>
+        <TouchableOpacity style={styles.close} onPress={() => shareText(rideText(route))} accessibilityRole="button" accessibilityLabel="Share ride">
+          <Icon name="share-variant-outline" color={COLORS.accent} />
+        </TouchableOpacity>
         <TouchableOpacity style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
           <Icon name="close" />
         </TouchableOpacity>

@@ -15,6 +15,7 @@ import Planner from '../screens/Tabbar/Planner';
 import Commute from '../screens/CommuteScreen';
 import { QUICK } from '../context/CommuteContext';
 import RouteForm from '../screens/RouteFormScreen';
+import WalkForm from '../screens/WalkFormScreen';
 const Stack = createStackNavigator();
 
 // cardStyle: on web, screens otherwise grow past the window instead of scrolling inside it,
@@ -44,6 +45,7 @@ function AppStack() {
       <Stack.Screen name='Plan' component={Planner} options={{ animationEnabled: false }}/>
       <Stack.Screen name='Commute' component={Commute}/>
       <Stack.Screen name='RouteForm' component={RouteForm}/>
+      <Stack.Screen name='WalkForm' component={WalkForm}/>
     </Stack.Navigator>
   );
 }

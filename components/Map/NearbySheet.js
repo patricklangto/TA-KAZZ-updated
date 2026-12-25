@@ -4,6 +4,7 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions
 import { COLORS, WIDE } from '../../constants/theme';
 import Icon from '../Icon';
 import VehicleTags from '../VehicleTags';
+import WalkTags from '../WalkTags';
 import { formatDistance, priceRange } from '../../utils/routes';
 
 const MAX_RIDES = 3;
@@ -12,6 +13,22 @@ export const RANGES = [
   { km: 1, label: 'Within 1 km' },
   { km: Infinity, label: 'All' },
 ];
+
+// A place to walk from and where to.
+function WalkPlaceCard({ place, distance, onOpen }) {
+  return (
+    <TouchableOpacity style={styles.card} onPress={onOpen} accessibilityRole="button">
+      <Text style={styles.name} numberOfLines={1}>{place.name}</Text>
+      {distance != null && <Text style={styles.meta}>{formatDistance(distance)}</Text>}
+      {place.walks.map((w) => (
+        <View key={w.id} style={styles.ride}>
+          <Text style={styles.label} numberOfLines={1}>To {w.end.name}</Text>
+          <WalkTags walk={w} />
+        </View>
+      ))}
+    </TouchableOpacity>
+  );
+}
 
 // A place and the rides that stop there.
 function PlaceCard({ place, distance, onOpen }) {
@@ -36,14 +53,16 @@ function PlaceCard({ place, distance, onOpen }) {
 
 // The places the user can ride from, nearest first. `spots` = all of them and `shown` = those within
 // `range`, as [{ item, distance }]. `here` is null until the location is known.
-export default function NearbySheet({ spots, shown, here, range, onRange, onClose, onOpen, onNewSpot, draftCount, onDrafts }) {
+// `walking`: they are the places to walk from.
+export default function NearbySheet({ walking, spots, shown, here, range, onRange, onClose, onOpen, onNewSpot, draftCount, onDrafts }) {
   const wide = useWindowDimensions().width >= WIDE;
+  const Card = walking ? WalkPlaceCard : PlaceCard;
   return (
     <View style={[styles.sheet, wide && styles.panel]}>
       <View style={styles.header}>
-        <Text style={styles.title}>{here ? 'Spots near you' : 'Your spots'}</Text>
+        <Text style={styles.title}>{walking ? (here ? 'Walks near you' : 'Your walks') : here ? 'Spots near you' : 'Your spots'}</Text>
         <TouchableOpacity style={styles.btn} onPress={onNewSpot} accessibilityRole="button">
-          <Text style={styles.newText}>+ Add a spot</Text>
+          <Text style={styles.newText}>{walking ? '+ Add a walk' : '+ Add a spot'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btn} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close list">
           <Icon name="close" />
@@ -78,12 +97,12 @@ export default function NearbySheet({ spots, shown, here, range, onRange, onClos
       <FlatList
         data={shown}
         ListEmptyComponent={spots.length > 0 && (
-          <Text style={styles.empty}>No spots this close. The nearest is {spots[0].item.name}, {formatDistance(spots[0].distance)}.</Text>
+          <Text style={styles.empty}>{walking ? 'No walks' : 'No spots'} this close. The nearest is {spots[0].item.name}, {formatDistance(spots[0].distance)}.</Text>
         )}
         keyExtractor={(x) => x.item.id}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <PlaceCard
+          <Card
             place={item.item}
             distance={item.distance}
             onOpen={() => onOpen(item.item)}
